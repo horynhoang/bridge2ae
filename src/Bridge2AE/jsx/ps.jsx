@@ -434,3 +434,7 @@ function B2AE_run(opts) {
     }
 }
 
+// Make top-level functions global (this file is loaded with $.evalFile from inside B2AE_init)
+$.global.cTID = cTID;
+$.global.sTID = sTID;
+$.global.B2AE_run = B2AE_run;

@@ -26,6 +26,12 @@
     try { return JSON.parse(cep.getHostEnvironment()); } catch (e) { return {}; }
   }
 
+  // (re)load host scripts at global level, so a panel update always brings new host code
+  function loadHost() {
+    var ext = extensionPath();
+    return evalES("$.evalFile(new File(" + JSON.stringify(ext + "/jsx/host.jsx") + ")); B2AE_init(" + JSON.stringify(ext) + ")");
+  }
+
   // ---------- log ----------
   function log(msg, cls) {
     var d = new Date();
@@ -132,7 +138,8 @@
     AE_NOT_RUNNING: "Không kết nối được After Effects. Mở AE và kiểm tra Bridge2AE Receiver đang chạy (dữ liệu đã lưu, có thể nhập lại thủ công).",
     AE_TIMEOUT: "Đã gửi nhưng AE chưa phản hồi (có thể AE đang bận hoặc đang mở hộp thoại).",
     AE_ERROR: "After Effects báo lỗi:",
-    SCRIPT_ERROR: "Lỗi script:"
+    SCRIPT_ERROR: "Lỗi script:",
+    NOT_LOADED: "Script của panel chưa được nạp. Hãy đóng và mở lại panel."
   };
 
   // ---------- send ----------
@@ -143,9 +150,16 @@
     var opts = readOptions(override);
     saveSettings();
     log("Đang chuyển" + (label ? " (" + label + ")" : "") + "…");
-    evalES("B2AE_run(" + JSON.stringify(opts) + ")").then(function (raw) {
+    var call = "B2AE_runSafe(" + JSON.stringify(opts) + ")";
+    evalES(call).then(function (raw) {
+      // host scripts may have been lost (e.g. after an update): load them again and retry once
+      if (/^EvalScript error/i.test(String(raw))) {
+        return loadHost().then(function () { return evalES(call); });
+      }
+      return raw;
+    }).then(function (raw) {
       var r;
-      try { r = JSON.parse(raw); } catch (e) { log("Phản hồi lạ: " + raw, "bad"); return; }
+      try { r = JSON.parse(raw); } catch (e) { log("Phản hồi lạ: " + raw + " – hãy bấm “chẩn đoán” và gửi kết quả.", "bad"); return; }
       (r.notes || []).forEach(function (n) { log(explainNote(n), "warn"); });
       if (r.ok) {
         // detail = "OK|created|compName|errors"
@@ -189,7 +203,7 @@
   }
 
   function reloadPanel() {
-    evalES("B2AE_init(" + JSON.stringify(extensionPath()) + ")").then(function () {
+    loadHost().then(function () {
       setTimeout(function () { location.reload(); }, 400);
     });
   }
@@ -288,7 +302,7 @@
     refreshVisibility();
     initUpdates();
 
-    evalES("B2AE_init(" + JSON.stringify(extensionPath()) + ")").then(function (r) {
+    loadHost().then(function (r) {
       if (String(r).indexOf("ok") !== 0) { log("Không nạp được script: " + r + " | đường dẫn: " + extensionPath(), "bad"); return; }
       log("Sẵn sàng. Chọn layer rồi bấm Gửi.");
       checkAE();

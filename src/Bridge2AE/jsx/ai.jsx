@@ -325,25 +325,22 @@ B2AE.AI.groupToPrecomp = function (item, ctx, opts, folder, notes) {
     };
 };
 
-// children of an AI layer (page items + sub-layers), ordered bottom -> top
+// children of an AI layer (page items + sub-layers), ordered bottom -> top.
+// Page items keep their index order (index 0 = front). Sub-layers go above or
+// below the page items depending on how their stacking positions compare.
 B2AE.AI.layerChildren = function (layer) {
-    var arr = [], i;
-    for (i = 0; i < layer.pageItems.length; i++) arr.push({ o: layer.pageItems[i], isLayer: false, idx: i });
-    for (i = 0; i < layer.layers.length; i++) arr.push({ o: layer.layers[i], isLayer: true, idx: i });
-    var zok = true;
-    for (i = 0; i < arr.length; i++) { try { arr[i].z = arr[i].o.zOrderPosition; } catch (e) { zok = false; break; } }
-    if (zok && arr.length > 1) {
-        var frontHigh = true; // index 0 is front-most: does it have the larger zOrderPosition?
-        var src = layer.pageItems.length > 1 ? layer.pageItems : (layer.layers.length > 1 ? layer.layers : null);
-        if (src) { try { frontHigh = src[0].zOrderPosition > src[src.length - 1].zOrderPosition; } catch (e2) {} }
-        arr.sort(function (a, b) { return frontHigh ? a.z - b.z : b.z - a.z; });
-        return arr;
-    }
-    // fallback: items bottom -> top, sub-layers on top
-    var out = [];
-    for (i = layer.pageItems.length - 1; i >= 0; i--) out.push({ o: layer.pageItems[i], isLayer: false });
-    for (i = layer.layers.length - 1; i >= 0; i--) out.push({ o: layer.layers[i], isLayer: true });
-    return out;
+    var items = [], subs = [], i;
+    for (i = layer.pageItems.length - 1; i >= 0; i--) items.push({ o: layer.pageItems[i], isLayer: false });
+    for (i = layer.layers.length - 1; i >= 0; i--) subs.push({ o: layer.layers[i], isLayer: true });
+    if (!items.length || !subs.length) return items.concat(subs);
+    var subsOnTop = true;
+    try {
+        // compare the front-most sub-layer with the front-most and back-most page items
+        var zs = layer.layers[0].zOrderPosition;
+        var zFront = layer.pageItems[0].zOrderPosition, zBack = layer.pageItems[layer.pageItems.length - 1].zOrderPosition;
+        if (zFront !== zBack) subsOnTop = (zFront > zBack) ? zs > zFront : zs < zFront;
+    } catch (e) {}
+    return subsOnTop ? items.concat(subs) : subs.concat(items);
 };
 
 B2AE.AI.convertLayer = function (layer, ctx, opts, folder, out, notes) {
@@ -445,3 +442,6 @@ B2AE.AI.runWholeFile = function (doc, opts) {
     }
     return B2AE.finish(pkg, folder, notes);
 };
+
+// Make top-level functions global (this file is loaded with $.evalFile from inside B2AE_init)
+$.global.B2AE_run = B2AE_run;
