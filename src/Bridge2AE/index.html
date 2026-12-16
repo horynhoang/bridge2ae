@@ -3,12 +3,22 @@
 <head>
   <meta charset="utf-8">
   <title>Bridge2AE</title>
-  <link rel="stylesheet" href="css/style.css">
+  <script>
+    // load css/js with a fresh query string so an updated panel never runs cached code
+    (function () {
+      var v = "?v=" + Date.now();
+      document.write('<link rel="stylesheet" href="css/style.css' + v + '">');
+      window.B2AE_ASSET_V = v;
+    })();
+  </script>
 </head>
 <body>
   <header>
     <div class="brand">Bridge2AE <span id="hostTag" class="tag">…</span></div>
-    <button id="aeDot" class="ae-dot" title="Bấm để kiểm tra lại After Effects"><i></i><span>AE</span></button>
+    <div class="hdr-right">
+      <button id="btnUpdTop" class="upd-top" title="Kiểm tra và cài bản mới nhất, rồi tải lại panel"><span class="ic">⟳</span> <span id="verTop">Cập nhật</span><i class="dot"></i></button>
+      <button id="aeDot" class="ae-dot" title="Bấm để kiểm tra lại After Effects"><i></i><span>AE</span></button>
+    </div>
   </header>
 
   <div id="updBanner" class="upd-banner hidden">
@@ -86,10 +96,11 @@
   <section class="card">
     <h3>Cập nhật <span id="verTag" class="tag"></span></h3>
     <div class="row2">
-      <button id="btnCheck">Kiểm tra cập nhật</button>
+      <button id="btnCheck">Cập nhật ngay</button>
       <button id="btnZip" title="Cài bản mới từ file .zip được gửi cho bạn">Cập nhật từ file .zip…</button>
     </div>
     <label class="check"><input type="checkbox" id="autoUpd" checked> Tự động cài khi có bản mới</label>
+    <button id="btnReload" class="link" style="float:none;margin:4px 0 0">Tải lại panel</button>
     <details class="upd-adv">
       <summary>Nguồn cập nhật</summary>
       <input id="updUrl" type="text" placeholder="https://…/update.json" spellcheck="false">
@@ -102,7 +113,9 @@
     <div id="log"></div>
   </section>
 
-  <script src="js/updater.js"></script>
-  <script src="js/main.js"></script>
+  <script>
+    document.write('<script src="js/updater.js' + window.B2AE_ASSET_V + '"><\/script>');
+    document.write('<script src="js/main.js' + window.B2AE_ASSET_V + '"><\/script>');
+  </script>
 </body>
 </html>

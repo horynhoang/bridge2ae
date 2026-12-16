@@ -59,3 +59,16 @@ button.secondary { width: 100%; margin-top: 6px; padding: 7px; font-weight: 600;
 .upd-adv summary { cursor: pointer; font-size: 11px; }
 .upd-adv input { width: 100%; margin-top: 5px; font-size: 11px; }
 .upd-adv .link { float: none; margin: 4px 0 0; }
+
+.hdr-right { display: flex; align-items: center; gap: 6px; }
+.upd-top { display: flex; align-items: center; gap: 4px; position: relative; background: transparent; border: 1px solid var(--line);
+  color: var(--text); border-radius: 10px; padding: 2px 8px; font-size: 11px; }
+.upd-top .ic { display: inline-block; font-size: 12px; line-height: 1; }
+.upd-top.spin .ic { animation: b2spin 0.9s linear infinite; }
+.upd-top .dot { display: none; width: 7px; height: 7px; border-radius: 50%; background: var(--ok); position: absolute; top: -2px; right: -2px; }
+.upd-top.has-update { border-color: var(--ok); color: var(--ok); font-weight: 700; }
+.upd-top.has-update .dot { display: block; }
+@keyframes b2spin { to { transform: rotate(360deg); } }
+header { flex-wrap: nowrap; gap: 6px; }
+.brand { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.upd-top, .ae-dot { white-space: nowrap; flex-shrink: 0; }

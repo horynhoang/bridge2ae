@@ -196,19 +196,27 @@
   var UPD = window.B2AE_UPDATER || { available: false };
   var pendingUpdate = null, updating = false;
 
+  function setUpdBusy(on) { $("btnUpdTop").classList.toggle("spin", !!on); $("btnUpdTop").disabled = !!on; }
+
   function showBanner(info) {
     pendingUpdate = info;
+    $("btnUpdTop").classList.add("has-update");
+    $("verTop").textContent = "Cập nhật " + info.version;
     $("updText").textContent = "Có bản mới " + info.version + (info.notes ? " – " + info.notes : "");
     $("updBanner").classList.remove("hidden");
   }
 
   function reloadPanel() {
     loadHost().then(function () {
-      setTimeout(function () { location.reload(); }, 400);
+      setTimeout(function () {
+        var base = location.href.split("?")[0].split("#")[0];
+        location.replace(base + "?t=" + Date.now()); // fresh load, no cached files
+      }, 400);
     });
   }
 
   function afterInstall(v) {
+    try { localStorage.setItem("bridge2ae.justUpdated", v); } catch (e) {}
     log("Đã cập nhật lên bản " + v + ". Đang tải lại panel…", "ok");
     $("updBanner").classList.add("hidden");
     setTimeout(reloadPanel, 900);
@@ -218,19 +226,28 @@
     if (updating || busy) return;
     updating = true;
     $("btnUpdNow").disabled = true;
+    setUpdBusy(true);
     UPD.downloadAndInstall(info, log).then(afterInstall, function (e) {
       log("Cập nhật thất bại: " + e.message, "bad");
-    }).then(function () { updating = false; $("btnUpdNow").disabled = false; });
+    }).then(function () { updating = false; $("btnUpdNow").disabled = false; setUpdBusy(false); });
   }
 
-  function checkUpdates(manual) {
+  function checkUpdates(manual, install) {
     if (!UPD.available) { if (manual) log("Bản panel này chưa bật Node.js nên chưa tự cập nhật được. Hãy cài lại bằng file cài đặt.", "bad"); return; }
+    if (manual) setUpdBusy(true);
     UPD.check().then(function (info) {
+      setUpdBusy(false);
       try { localStorage.setItem("bridge2ae.lastCheck", String(Date.now())); } catch (e) {}
-      if (!info.hasUpdate) { if (manual) log("Bạn đang dùng bản mới nhất (" + UPD.diskVersion() + ").", "ok"); return; }
+      if (!info.hasUpdate) {
+        if (manual) log("Bạn đang dùng bản mới nhất (" + UPD.diskVersion() + ").", "ok");
+        // files on disk newer than what is running -> just reload
+        if (manual && UPD.cmp(UPD.diskVersion(), UPD.loadedVersion) > 0) reloadPanel();
+        return;
+      }
       log("Có bản mới " + info.version + (info.notes ? ": " + info.notes : ""), "ok");
-      if ($("autoUpd").checked && !manual) runUpdate(info); else showBanner(info);
+      if (install || ($("autoUpd").checked && !manual)) runUpdate(info); else showBanner(info);
     }, function (e) {
+      setUpdBusy(false);
       if (e.message === "NO_URL") { if (manual) log("Chưa có nguồn cập nhật online. Dùng “Cập nhật từ file .zip…” với file được gửi cho bạn, hoặc dán link vào mục Nguồn cập nhật.", "warn"); }
       else if (manual) log("Không kiểm tra được cập nhật: " + e.message, "bad");
     });
@@ -261,13 +278,19 @@
     if (UPD.available) {
       UPD.init(extensionPath());
       $("verTag").textContent = "v" + UPD.loadedVersion;
+      $("verTop").textContent = "v" + UPD.loadedVersion;
+      var ju = null;
+      try { ju = localStorage.getItem("bridge2ae.justUpdated"); localStorage.removeItem("bridge2ae.justUpdated"); } catch (e) {}
+      if (ju) log("Panel đã được tải lại với bản mới " + UPD.loadedVersion + ".", "ok");
       $("updUrl").value = UPD.updateUrl();
     } else {
       $("verTag").textContent = "chưa bật tự cập nhật";
     }
     try { $("autoUpd").checked = localStorage.getItem("bridge2ae.autoUpd") !== "0"; } catch (e) {}
     $("autoUpd").onchange = function () { try { localStorage.setItem("bridge2ae.autoUpd", this.checked ? "1" : "0"); } catch (e) {} };
-    $("btnCheck").onclick = function () { checkUpdates(true); };
+    $("btnCheck").onclick = function () { checkUpdates(true, true); };
+    $("btnUpdTop").onclick = function () { if (pendingUpdate) runUpdate(pendingUpdate); else checkUpdates(true, true); };
+    $("btnReload").onclick = reloadPanel;
     $("btnZip").onclick = updateFromZip;
     $("btnUpdNow").onclick = function () { if (pendingUpdate) runUpdate(pendingUpdate); };
     $("btnSaveUrl").onclick = function () {
@@ -290,7 +313,7 @@
     host = env.appName || "ILST";
     applySkin(env);
     var isAI = host === "ILST";
-    $("hostTag").textContent = isAI ? "Illustrator" : "Photoshop";
+    $("hostTag").textContent = isAI ? "Ai" : "Ps"; $("hostTag").title = isAI ? "Illustrator" : "Photoshop";
 
     document.querySelectorAll(".ai-only").forEach(function (el) { el.classList.toggle("hidden", !isAI); });
     document.querySelectorAll(".ps-only").forEach(function (el) { el.classList.toggle("hidden", isAI); });
