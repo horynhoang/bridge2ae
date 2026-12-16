@@ -257,3 +257,17 @@ function B2AE_AE_image(comp, it, off, ctx) {
     if (s !== 100) tg.property("ADBE Scale").setValue([s, s]);
     return layer;
 }
+
+// Make every function global, even when this file is loaded with $.evalFile from inside a function
+$.global.B2AE_AE_main = B2AE_AE_main;
+$.global.B2AE_AE_dim = B2AE_AE_dim;
+$.global.B2AE_AE_compName = B2AE_AE_compName;
+$.global.B2AE_AE_bin = B2AE_AE_bin;
+$.global.B2AE_AE_collectImages = B2AE_AE_collectImages;
+$.global.B2AE_AE_build = B2AE_AE_build;
+$.global.B2AE_AE_common = B2AE_AE_common;
+$.global.B2AE_AE_makeShape = B2AE_AE_makeShape;
+$.global.B2AE_AE_group = B2AE_AE_group;
+$.global.B2AE_AE_shape = B2AE_AE_shape;
+$.global.B2AE_AE_text = B2AE_AE_text;
+$.global.B2AE_AE_image = B2AE_AE_image;

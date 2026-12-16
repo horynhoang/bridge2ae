@@ -39,7 +39,7 @@ function B2AE_RX_start() {
     var R = $.global.B2AE_RX;
     if (R.task !== null) return; // already listening (startup script + panel share it)
     B2AE_RX_root();
-    R.task = app.scheduleTask("B2AE_RX_tick()", 1000, true);
+    R.task = app.scheduleTask("try { $.global.B2AE_RX_tick(); } catch (e) {}", 1000, true);
     B2AE_RX_setStatus("Bridge2AE v" + B2AE_RX_version() + " - listening for Photoshop / Illustrator...");
 }
 
@@ -86,3 +86,12 @@ function B2AE_RX_tick() {
         B2AE_RX_setStatus(p[0] === "OK" ? ("Imported " + p[1] + " layer(s) into \"" + p[2] + "\"") : res);
     }
 }
+
+// Make every function global, even when this file is loaded with $.evalFile from inside a function
+$.global.B2AE_RX_root = B2AE_RX_root;
+$.global.B2AE_RX_setStatus = B2AE_RX_setStatus;
+$.global.B2AE_RX_version = B2AE_RX_version;
+$.global.B2AE_RX_reloadLib = B2AE_RX_reloadLib;
+$.global.B2AE_RX_start = B2AE_RX_start;
+$.global.B2AE_RX_stop = B2AE_RX_stop;
+$.global.B2AE_RX_tick = B2AE_RX_tick;
