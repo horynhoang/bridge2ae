@@ -1,0 +1,61 @@
+:root {
+  --bg: #323232; --card: #2a2a2a; --line: #444; --text: #ddd; --muted: #9a9a9a;
+  --accent: #9b8cff; --accent-2: #7a68ff; --ok: #3ccf8e; --bad: #ff6b6b; --warn: #f5b942;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; background: var(--bg); color: var(--text);
+  font: 12px/1.4 -apple-system, "Segoe UI", Roboto, sans-serif; }
+body { padding: 10px; }
+header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+.brand { font-weight: 700; font-size: 14px; letter-spacing: .2px; }
+.tag { font-weight: 500; font-size: 10px; padding: 1px 6px; border-radius: 8px; background: var(--line); color: var(--muted); margin-left: 4px; }
+.ae-dot { display: flex; align-items: center; gap: 5px; background: transparent; border: 1px solid var(--line);
+  color: var(--muted); border-radius: 10px; padding: 2px 8px; cursor: pointer; font-size: 11px; }
+.ae-dot i { width: 7px; height: 7px; border-radius: 50%; background: var(--muted); display: inline-block; }
+.ae-dot.on i { background: var(--ok); } .ae-dot.on { color: var(--text); }
+.ae-dot.off i { background: var(--bad); }
+
+button { font: inherit; color: var(--text); background: #3d3d3d; border: 1px solid #4a4a4a;
+  border-radius: 5px; padding: 6px 8px; cursor: pointer; }
+button:hover:not(:disabled) { background: #474747; }
+button:disabled { opacity: .5; cursor: default; }
+button.primary { width: 100%; padding: 10px; font-weight: 700; font-size: 13px; border: 0;
+  background: linear-gradient(135deg, var(--accent), var(--accent-2)); color: #fff; }
+button.primary:hover:not(:disabled) { filter: brightness(1.08); background: linear-gradient(135deg, var(--accent), var(--accent-2)); }
+button.link { background: none; border: 0; padding: 0; color: var(--muted); font-size: 11px; float: right; margin-left: 10px; text-transform: none; }
+button.link:hover { color: var(--text); background: none !important; }
+.log pre { white-space: pre-wrap; word-break: break-all; margin: 2px 0 0; font: 10px/1.35 Consolas, monospace; color: #bbb; user-select: text; }
+.actions { margin-bottom: 10px; }
+.row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 6px; }
+
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 7px; padding: 8px 10px; margin-bottom: 8px; }
+.card h3 { margin: 0 0 6px; font-size: 11px; text-transform: uppercase; letter-spacing: .6px; color: var(--muted); }
+.field { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 5px 0; }
+.field > span { flex: 0 0 96px; color: var(--text); }
+.field select, .field input { flex: 1; min-width: 0; }
+.field.inline { gap: 8px; }
+.field.inline label { display: flex; flex-direction: column; flex: 1; gap: 2px; color: var(--muted); font-size: 11px; }
+select, input { font: inherit; color: var(--text); background: #1f1f1f; border: 1px solid #4a4a4a; border-radius: 4px; padding: 4px 5px; }
+select:disabled { opacity: .6; }
+.hint { color: var(--muted); font-size: 11px; margin: 6px 0 0; }
+.hidden { display: none !important; }
+
+.log #log { max-height: 180px; overflow: auto; font-size: 11px; }
+.log .e { padding: 3px 0; border-bottom: 1px dashed #3a3a3a; }
+.log .e:last-child { border-bottom: 0; }
+.log .ok { color: var(--ok); } .log .bad { color: var(--bad); } .log .warn { color: var(--warn); }
+.log time { color: #777; margin-right: 4px; }
+
+button.secondary { width: 100%; margin-top: 6px; padding: 7px; font-weight: 600; }
+.check { display: flex; align-items: center; gap: 6px; margin: 6px 0 2px; color: var(--text); cursor: pointer; }
+.check input { margin: 0; }
+
+.upd-banner { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: -2px 0 10px;
+  padding: 7px 9px; border-radius: 6px; background: rgba(60, 207, 142, .14); border: 1px solid rgba(60, 207, 142, .5); }
+.upd-banner span { font-weight: 600; }
+.upd-banner button { background: var(--ok); color: #0b2a1d; border: 0; font-weight: 700; white-space: nowrap; }
+.upd-banner button:hover:not(:disabled) { background: #52dca0; }
+.upd-adv { margin-top: 6px; color: var(--muted); }
+.upd-adv summary { cursor: pointer; font-size: 11px; }
+.upd-adv input { width: 100%; margin-top: 5px; font-size: 11px; }
+.upd-adv .link { float: none; margin: 4px 0 0; }

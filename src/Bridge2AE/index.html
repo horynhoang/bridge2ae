@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <title>Bridge2AE</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <header>
+    <div class="brand">Bridge2AE <span id="hostTag" class="tag">…</span></div>
+    <button id="aeDot" class="ae-dot" title="Bấm để kiểm tra lại After Effects"><i></i><span>AE</span></button>
+  </header>
+
+  <div id="updBanner" class="upd-banner hidden">
+    <span id="updText">Có bản mới</span>
+    <button id="btnUpdNow">Cập nhật ngay</button>
+  </div>
+
+  <section class="actions">
+    <button id="btnFile" class="primary">Nhập nguyên file ➜ AE</button>
+    <button id="btnSend" class="secondary">Gửi vùng chọn ➜ AE</button>
+    <div class="row2">
+      <button id="btnPng" title="Bỏ qua cài đặt: mỗi layer/đối tượng thành 1 ảnh PNG">Tất cả → PNG</button>
+      <button id="btnMerge" title="Gộp toàn bộ vùng chọn thành 1 ảnh PNG duy nhất">Gộp thành 1 PNG</button>
+    </div>
+  </section>
+
+  <section class="card">
+    <h3>Cách chuyển</h3>
+    <label class="field"><span>Vector / Shape</span>
+      <select id="vectorMode">
+        <option value="shape">Shape layer (vector)</option>
+        <option value="png">Ảnh PNG</option>
+      </select>
+    </label>
+    <label class="field"><span>Chữ (Text)</span>
+      <select id="textMode">
+        <option value="text">Text layer (sửa được)</option>
+        <option value="shape">Shape (outline vector)</option>
+        <option value="png">Ảnh PNG</option>
+      </select>
+    </label>
+    <label class="field"><span>Group</span>
+      <select id="groupMode">
+        <option value="precomp">Precomp (giữ nguyên nhóm)</option>
+        <option value="single" data-host="ai">1 shape layer</option>
+        <option value="split">Tách phẳng từng layer</option>
+        <option value="png">1 ảnh PNG</option>
+      </select>
+    </label>
+    <label class="field"><span>Ảnh / Raster</span>
+      <select disabled><option>Ảnh PNG (giữ trong suốt)</option></select>
+    </label>
+    <label class="field ai-only"><span>Độ phân giải PNG</span>
+      <select id="pngScale">
+        <option value="1">1x</option>
+        <option value="2">2x (nét khi scale)</option>
+        <option value="4">4x</option>
+      </select>
+    </label>
+    <label class="check ps-only"><input type="checkbox" id="exactFx" checked> Layer có layer style / mask → PNG (giống 100%)</label>
+    <p class="hint">Phần nào không chuyển được thành vector (gradient, pattern, nét đứt, hiệu ứng) sẽ tự chuyển sang PNG, đúng vị trí và kích thước.</p>
+  </section>
+
+  <section class="card">
+    <h3>Đích trong After Effects</h3>
+    <p class="hint" style="margin:0 0 4px">“Nhập nguyên file” luôn tạo comp mới đúng kích thước file. Mọi layer giữ nguyên vị trí và kích thước, scale 100%.</p>
+    <label class="field"><span>Comp</span>
+      <select id="comp">
+        <option value="active">Comp đang mở</option>
+        <option value="new">Tạo comp mới theo kích thước file</option>
+      </select>
+    </label>
+    <label class="field"><span>Vị trí</span>
+      <select id="align">
+        <option value="topleft">Đúng toạ độ file (khuyên dùng)</option>
+        <option value="center">Căn file vào giữa comp</option>
+      </select>
+    </label>
+    <div class="field inline new-only">
+      <label><span>FPS</span><input id="fps" type="number" min="1" max="120" step="1" value="30"></label>
+      <label><span>Thời lượng (s)</span><input id="duration" type="number" min="1" max="3600" step="1" value="10"></label>
+    </div>
+  </section>
+
+  <section class="card">
+    <h3>Cập nhật <span id="verTag" class="tag"></span></h3>
+    <div class="row2">
+      <button id="btnCheck">Kiểm tra cập nhật</button>
+      <button id="btnZip" title="Cài bản mới từ file .zip được gửi cho bạn">Cập nhật từ file .zip…</button>
+    </div>
+    <label class="check"><input type="checkbox" id="autoUpd" checked> Tự động cài khi có bản mới</label>
+    <details class="upd-adv">
+      <summary>Nguồn cập nhật</summary>
+      <input id="updUrl" type="text" placeholder="https://…/update.json" spellcheck="false">
+      <button id="btnSaveUrl" class="link">lưu</button>
+    </details>
+  </section>
+
+  <section class="card log">
+    <h3>Nhật ký <button id="btnClear" class="link">xoá</button><button id="btnDiag" class="link">chẩn đoán</button></h3>
+    <div id="log"></div>
+  </section>
+
+  <script src="js/updater.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>

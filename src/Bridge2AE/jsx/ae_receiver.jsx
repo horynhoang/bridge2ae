@@ -1,0 +1,259 @@
+// Bridge2AE - After Effects builder (library)
+// B2AE_AE_main(pathToDataJson) builds the layers described by a package.
+// Used by BridgeTalk messages and by the AE listener (Startup script / ScriptUI panel).
+//
+// Coordinates in the package are document pixels, origin = top-left of the
+// PSD canvas / AI artboard. Layers are listed BOTTOM -> TOP; shape "groups"
+// TOP -> BOTTOM. Item types: shape, text, image, group (-> precomp).
+
+function B2AE_AE_main(pkgPath) {
+    var f = new File(pkgPath);
+    if (!f.exists) return "ERROR|Package not found: " + pkgPath;
+    f.encoding = "UTF-8";
+    f.open("r");
+    var src = f.read().replace(/^\uFEFF/, "");
+    f.close();
+    var pkg = eval("(" + src + ")");
+    var opts = pkg.opts || {};
+    var pkgFolder = f.parent;
+    var ctx = { pkg: pkg, created: 0, errors: [], binFolder: null, assetFolder: pkgFolder };
+
+    app.beginUndoGroup("Bridge2AE import");
+    var comp;
+    try {
+        // ---- target comp ----
+        comp = app.project.activeItem;
+        var newComp = opts.wholeFile || opts.comp === "new" || !(comp && comp instanceof CompItem);
+        if (newComp) {
+            comp = app.project.items.addComp(B2AE_AE_compName(pkg.docName || "Bridge2AE"),
+                B2AE_AE_dim(pkg.docW), B2AE_AE_dim(pkg.docH), 1,
+                Number(opts.duration) || 10, Number(opts.fps) || 30);
+            comp.parentFolder = B2AE_AE_bin(ctx);
+        }
+        var off = [0, 0];
+        if (!newComp && opts.align === "center") {
+            off = [(comp.width - pkg.docW) / 2, (comp.height - pkg.docH) / 2];
+        }
+
+        // ---- footage: copy next to the saved .aep when possible ----
+        try {
+            if (app.project.file) {
+                var imgs = [];
+                B2AE_AE_collectImages(pkg.items, imgs);
+                if (imgs.length) {
+                    var dst = new Folder(app.project.file.parent.fsName + "/Bridge2AE_Assets/" + pkgFolder.name);
+                    if (!dst.exists) dst.create();
+                    var allCopied = true;
+                    for (var q = 0; q < imgs.length; q++) {
+                        if (!new File(pkgFolder.fsName + "/" + imgs[q]).copy(dst.fsName + "/" + imgs[q])) allCopied = false;
+                    }
+                    if (allCopied) ctx.assetFolder = dst;
+                }
+            }
+        } catch (eCopy) { ctx.assetFolder = pkgFolder; }
+
+        B2AE_AE_build(comp, pkg.items, off, ctx);
+        if (newComp) comp.openInViewer();
+    } finally {
+        app.endUndoGroup();
+    }
+    return "OK|" + ctx.created + "|" + (comp ? comp.name : "") + "|" + ctx.errors.join(" ; ");
+}
+
+function B2AE_AE_dim(v) { return Math.max(4, Math.min(30000, Math.round(v))); }
+
+function B2AE_AE_compName(n) { return String(n).substr(0, 200); }
+
+function B2AE_AE_bin(ctx) {
+    if (!ctx.binFolder) ctx.binFolder = app.project.items.addFolder("Bridge2AE - " + (ctx.pkg.docName || "import"));
+    return ctx.binFolder;
+}
+
+function B2AE_AE_collectImages(items, out) {
+    for (var i = 0; i < items.length; i++) {
+        if (items[i].type === "image") out.push(items[i].file);
+        else if (items[i].type === "group") B2AE_AE_collectImages(items[i].items || [], out);
+    }
+}
+
+// Build a list of items (bottom -> top) into comp.
+function B2AE_AE_build(comp, items, off, ctx) {
+    var base = null; // last non-clipped layer (for PS clipping masks)
+    for (var i = 0; i < items.length; i++) {
+        var it = items[i];
+        try {
+            var layer = null;
+            if (it.type === "shape") layer = B2AE_AE_shape(comp, it, off);
+            else if (it.type === "text") layer = B2AE_AE_text(comp, it, off);
+            else if (it.type === "image") layer = B2AE_AE_image(comp, it, off, ctx);
+            else if (it.type === "group") layer = B2AE_AE_group(comp, it, off, ctx);
+            if (!layer) continue;
+            B2AE_AE_common(layer, it);
+            ctx.created++;
+            if (it.clip && base) {
+                try {
+                    layer.setTrackMatte(base, TrackMatteType.ALPHA); // AE 2023+
+                    base.enabled = true;                             // keep the base layer visible (like PS)
+                } catch (eClip) {
+                    ctx.errors.push((it.name || "layer") + ": clipping mask needs AE 2023+");
+                }
+            } else if (!it.clip) {
+                base = layer;
+            }
+        } catch (eItem) {
+            ctx.errors.push((it.name || it.type) + ": " + eItem.toString());
+        }
+    }
+}
+
+function B2AE_AE_common(layer, it) {
+    try { if (it.name) layer.name = String(it.name).substr(0, 250); } catch (e) {}
+    if (it.opacity !== undefined && it.opacity !== null && it.opacity < 100) {
+        layer.property("ADBE Transform Group").property("ADBE Opacity").setValue(Math.max(0, it.opacity));
+    }
+    if (it.blend && it.blend !== "NORMAL") {
+        try { layer.blendingMode = BlendingMode[it.blend]; } catch (e2) {}
+    }
+}
+
+function B2AE_AE_makeShape(P, dx, dy) {
+    var sh = new Shape();
+    var verts = [];
+    for (var k = 0; k < P.v.length; k++) verts.push([P.v[k][0] - dx, P.v[k][1] - dy]);
+    sh.vertices = verts;
+    sh.inTangents = P.i;
+    sh.outTangents = P.o;
+    sh.closed = !!P.closed;
+    return sh;
+}
+
+// Group (PS layer group / AI group or layer) -> precomp the size of the document.
+// The precomp's (0,0) sits exactly on the document's (0,0), so nothing moves.
+function B2AE_AE_group(comp, it, off, ctx) {
+    var pc = app.project.items.addComp(B2AE_AE_compName(it.name || "Group"),
+        B2AE_AE_dim(ctx.pkg.docW), B2AE_AE_dim(ctx.pkg.docH), 1, comp.duration, comp.frameRate);
+    pc.parentFolder = B2AE_AE_bin(ctx);
+    B2AE_AE_build(pc, it.items || [], [0, 0], ctx);
+    var layer = comp.layers.add(pc);
+    var tg = layer.property("ADBE Transform Group");
+    tg.property("ADBE Anchor Point").setValue([0, 0]);
+    tg.property("ADBE Position").setValue([off[0], off[1]]);
+    if (it.passThrough) { try { layer.collapseTransformation = true; } catch (e0) {} }
+    if (it.masks && it.masks.length) { // AI clipping path -> layer masks (layer space = document space)
+        for (var m = 0; m < it.masks.length; m++) {
+            var mk = layer.property("ADBE Mask Parade").addProperty("ADBE Mask Atom");
+            mk.property("ADBE Mask Shape").setValue(B2AE_AE_makeShape(it.masks[m], 0, 0));
+            mk.maskMode = m === 0 ? MaskMode.ADD : MaskMode.DIFFERENCE;
+        }
+    }
+    return layer;
+}
+
+function B2AE_AE_shape(comp, it, off) {
+    // anchor/position at the shape's centre; vertices stay exact
+    var minX = 1e12, minY = 1e12, maxX = -1e12, maxY = -1e12, g, p, k;
+    for (g = 0; g < it.groups.length; g++) {
+        for (p = 0; p < it.groups[g].paths.length; p++) {
+            var V = it.groups[g].paths[p].v;
+            for (k = 0; k < V.length; k++) {
+                if (V[k][0] < minX) minX = V[k][0];
+                if (V[k][0] > maxX) maxX = V[k][0];
+                if (V[k][1] < minY) minY = V[k][1];
+                if (V[k][1] > maxY) maxY = V[k][1];
+            }
+        }
+    }
+    var cx = (minX + maxX) / 2, cy = (minY + maxY) / 2;
+    var layer = comp.layers.addShape();
+    function root() { return layer.property("ADBE Root Vectors Group"); }
+
+    function addGroup(name, G, withFill, withStroke, offsetAmount) {
+        root().addProperty("ADBE Vector Group");
+        var gi = root().numProperties;
+        try { root().property(gi).name = name; } catch (eN) {}
+        var contents = function () { return root().property(gi).property("ADBE Vectors Group"); };
+        for (var a = 0; a < G.paths.length; a++) {
+            var pg = contents().addProperty("ADBE Vector Shape - Group");
+            pg.property("ADBE Vector Shape").setValue(B2AE_AE_makeShape(G.paths[a], cx, cy));
+        }
+        if (offsetAmount) { // PS inside / outside stroke: offset the path, stroke stays centred on it
+            var of = contents().addProperty("ADBE Vector Filter - Offset");
+            of.property("ADBE Vector Offset Amount").setValue(offsetAmount);
+            try { of.property("ADBE Vector Offset Line Join").setValue(G.join || 1); } catch (eJ) {}
+        }
+        if (withStroke && G.stroke) { // stroke before fill -> on top of it
+            var st = contents().addProperty("ADBE Vector Graphic - Stroke");
+            st.property("ADBE Vector Stroke Color").setValue([G.stroke[0], G.stroke[1], G.stroke[2], 1]);
+            st.property("ADBE Vector Stroke Width").setValue(G.sw || 1);
+            try { st.property("ADBE Vector Stroke Line Cap").setValue(G.cap || 1); } catch (e1) {}
+            try { st.property("ADBE Vector Stroke Line Join").setValue(G.join || 1); } catch (e2) {}
+        }
+        if (withFill && G.fill) {
+            var fl = contents().addProperty("ADBE Vector Graphic - Fill");
+            fl.property("ADBE Vector Fill Color").setValue([G.fill[0], G.fill[1], G.fill[2], 1]);
+            if (G.evenodd) { try { fl.property("ADBE Vector Fill Rule").setValue(2); } catch (e3) {} }
+        }
+        if (G.op !== undefined && G.op !== null && G.op < 100) {
+            root().property(gi).property("ADBE Vector Transform Group")
+                .property("ADBE Vector Group Opacity").setValue(Math.max(0, G.op));
+        }
+    }
+
+    for (g = 0; g < it.groups.length; g++) { // top -> bottom
+        var G = it.groups[g];
+        var nm = G.name || ("Group " + (g + 1));
+        if (G.stroke && (G.strokeAlign === "inside" || G.strokeAlign === "outside")) {
+            var amt = (G.strokeAlign === "outside" ? 1 : -1) * (G.sw || 1) / 2;
+            addGroup(nm + " stroke", G, false, true, amt); // stroke group above
+            if (G.fill) addGroup(nm, G, true, false, 0);
+        } else {
+            addGroup(nm, G, true, true, 0);
+        }
+    }
+    var tg = layer.property("ADBE Transform Group");
+    tg.property("ADBE Anchor Point").setValue([0, 0]);
+    tg.property("ADBE Position").setValue([cx + off[0], cy + off[1]]);
+    return layer;
+}
+
+function B2AE_AE_text(comp, it, off) {
+    var layer = comp.layers.addText(String(it.text || " "));
+    var prop = layer.property("ADBE Text Properties").property("ADBE Text Document");
+    var td = prop.value;
+    try { td.resetCharStyle(); } catch (e0) {}
+    try { if (it.font) td.font = it.font; } catch (e1) {}
+    td.fontSize = Math.max(0.1, it.size || 12);
+    td.applyFill = true;
+    td.fillColor = it.color || [0, 0, 0];
+    td.applyStroke = false;
+    if (it.just === "CENTER") td.justification = ParagraphJustification.CENTER_JUSTIFY;
+    else if (it.just === "RIGHT") td.justification = ParagraphJustification.RIGHT_JUSTIFY;
+    else td.justification = ParagraphJustification.LEFT_JUSTIFY;
+    try { if (it.tracking) td.tracking = it.tracking; } catch (e2) {}
+    try { if (it.leading) { td.autoLeading = false; td.leading = it.leading; } } catch (e3) {}
+    try { if (it.hScale && it.hScale !== 100) td.horizontalScale = it.hScale / 100; } catch (e4) {}
+    try { if (it.vScale && it.vScale !== 100) td.verticalScale = it.vScale / 100; } catch (e5) {}
+    try { if (it.baselineShift) td.baselineShift = it.baselineShift; } catch (e6) {}
+    prop.setValue(td);
+    var tg = layer.property("ADBE Transform Group");
+    tg.property("ADBE Anchor Point").setValue([0, 0]); // = first baseline at the alignment point
+    tg.property("ADBE Position").setValue([it.x + off[0], it.y + off[1]]);
+    if (it.rot) tg.property("ADBE Rotate Z").setValue(it.rot);
+    return layer;
+}
+
+function B2AE_AE_image(comp, it, off, ctx) {
+    var file = new File(ctx.assetFolder.fsName + "/" + it.file);
+    var io = new ImportOptions(file);
+    io.importAs = ImportAsType.FOOTAGE;
+    var footage = app.project.importFile(io);
+    footage.parentFolder = B2AE_AE_bin(ctx);
+    var layer = comp.layers.add(footage, comp.duration);
+    var s = 100 / (it.scale || 1);
+    var tg = layer.property("ADBE Transform Group");
+    // anchor at the top-left pixel -> position = exact top-left in the document
+    tg.property("ADBE Anchor Point").setValue([0, 0]);
+    tg.property("ADBE Position").setValue([it.x + off[0], it.y + off[1]]);
+    if (s !== 100) tg.property("ADBE Scale").setValue([s, s]);
+    return layer;
+}
