@@ -1,5 +1,5 @@
 {
-  "version": "1.3.4",
-  "zip": "releases/Bridge2AE_v1.3.4.zip",
-  "notes": "Nút Cập nhật trên thanh tiêu đề, tự tải lại panel sau khi cập nhật"
+  "version": "1.4.0",
+  "zip": "releases/Bridge2AE_v1.4.0.zip",
+  "notes": "Giữ layer style Photoshop thành layer style AE sửa được; nhập cả layer ẩn"
 }

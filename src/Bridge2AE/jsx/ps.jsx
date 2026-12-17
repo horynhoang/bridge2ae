@@ -94,6 +94,102 @@ B2AE.PS.bounds = function (layer) {
     return [b[0].as("px"), b[1].as("px"), b[2].as("px"), b[3].as("px")];
 };
 
+// ---------- layer styles ----------
+B2AE.PS.STYLE_SUPPORTED = { dropShadow: 1, innerShadow: 1, outerGlow: 1, innerGlow: 1, bevelEmboss: 1, chromeFX: 1, solidFill: 1, frameFX: 1 };
+
+B2AE.PS.globalLight = function () {
+    var g = { angle: 120, altitude: 30 };
+    try {
+        var r = new ActionReference();
+        r.putProperty(cTID("Prpr"), sTID("globalAngle"));
+        r.putEnumerated(cTID("Dcmn"), cTID("Ordn"), cTID("Trgt"));
+        var o = executeActionGet(r).getObjectValue(sTID("globalAngle"));
+        g.angle = o.getUnitDoubleValue(sTID("globalLightingAngle"));
+        g.altitude = o.getUnitDoubleValue(sTID("globalAltitude"));
+    } catch (e) {}
+    return g;
+};
+
+B2AE.PS.fxEnabled = function (e) {
+    try { if (e.hasKey(sTID("enabled")) && !e.getBoolean(sTID("enabled"))) return false; } catch (x) {}
+    try { if (e.hasKey(sTID("present")) && !e.getBoolean(sTID("present"))) return false; } catch (x2) {}
+    return true;
+};
+
+B2AE.PS.readEffect = function (type, e, scale, light, doc) {
+    var props = {}, enums = {};
+    for (var i = 0; i < e.count; i++) {
+        var k = e.getKey(i), name = typeIDToStringID(k), t = e.getType(k);
+        try {
+            if (t == DescValueType.BOOLEANTYPE) props[name] = e.getBoolean(k) ? 1 : 0;
+            else if (t == DescValueType.UNITDOUBLE) {
+                var v = e.getUnitDoubleValue(k), ut = typeIDToStringID(e.getUnitDoubleType(k));
+                if (ut === "pointsUnit") v = v * doc.resolution / 72 * scale;
+                else if (ut === "pixelsUnit") v = v * scale;
+                props[name] = v;
+            } else if (t == DescValueType.DOUBLETYPE || t == DescValueType.INTEGERTYPE) props[name] = e.getDouble ? Number(t == DescValueType.INTEGERTYPE ? e.getInteger(k) : e.getDouble(k)) : 0;
+            else if (t == DescValueType.OBJECTTYPE && /olor/.test(name)) {
+                var c = B2AE.PS.color(e.getObjectValue(k));
+                if (c) props[name] = c;
+            } else if (t == DescValueType.ENUMERATEDTYPE) enums[name] = typeIDToStringID(e.getEnumerationValue(k));
+        } catch (err) {}
+    }
+    if (props.useGlobalAngle) { // AE's global light differs from the PSD's: use the PSD angle explicitly
+        props.useGlobalAngle = 0;
+        props.localLightingAngle = light.angle;
+        if (type === "bevelEmboss") props.localLightingAltitude = light.altitude;
+    }
+    delete props.enabled; delete props.present; delete props.showInDialog;
+    return { type: type, props: props, enums: enums };
+};
+
+// -> null | { list: [...], unsupported: [...] }
+B2AE.PS.readStyles = function (d, doc) {
+    if (!B2AE.PS.hasFX(d)) return null;
+    var fx = d.getObjectValue(sTID("layerEffects"));
+    try { if (fx.hasKey(sTID("masterFXSwitch")) && !fx.getBoolean(sTID("masterFXSwitch"))) return null; } catch (e0) {}
+    var scale = 1;
+    try { if (fx.hasKey(sTID("scale"))) scale = fx.getUnitDoubleValue(sTID("scale")) / 100; } catch (e1) {}
+    var light = B2AE.PS.globalLight();
+    var keys = {}, i, j;
+    for (i = 0; i < fx.count; i++) keys[typeIDToStringID(fx.getKey(i))] = fx.getKey(i);
+    var res = { list: [], unsupported: [] };
+    for (var name in keys) {
+        if (!keys.hasOwnProperty(name) || name === "scale" || name === "masterFXSwitch") continue;
+        var base = name.replace(/Multi$/, "");
+        if (base !== name || !keys[base + "Multi"]) {
+            var found = [];
+            var t = fx.getType(keys[name]);
+            if (t == DescValueType.LISTTYPE) {
+                var L = fx.getList(keys[name]);
+                for (j = 0; j < L.count; j++) { var o = L.getObjectValue(j); if (B2AE.PS.fxEnabled(o)) found.push(o); }
+            } else if (t == DescValueType.OBJECTTYPE) {
+                var o2 = fx.getObjectValue(keys[name]);
+                if (B2AE.PS.fxEnabled(o2)) found.push(o2);
+            }
+            if (!found.length) continue;
+            if (!B2AE.PS.STYLE_SUPPORTED[base]) { res.unsupported.push(base); continue; }
+            if (found.length > 1) res.unsupported.push(base + " x" + found.length);
+            var eff = B2AE.PS.readEffect(base, found[0], scale, light, doc);
+            if (base === "frameFX" && eff.enums.paintType && eff.enums.paintType !== "solidColor") { res.unsupported.push("frameFX gradient"); continue; }
+            res.list.push(eff);
+        }
+    }
+    if (!res.list.length && !res.unsupported.length) return null;
+    return res;
+};
+
+// remove the layer style of a layer (used on the temporary export copy only)
+B2AE.PS.clearStyle = function (id) {
+    try {
+        var d = new ActionDescriptor(), r = new ActionReference();
+        r.putIdentifier(cTID("Lyr "), id);
+        d.putReference(cTID("null"), r);
+        executeAction(sTID("disableLayerStyle"), d, DialogModes.NO);
+    } catch (e) {}
+    try { return !B2AE.PS.hasFX(B2AE.PS.desc(id)); } catch (e2) { return false; }
+};
+
 // Shape layer (solid colour fill + vector mask) -> shape item, or null
 B2AE.PS.shape = function (layer, doc) {
     var d = B2AE.PS.desc(layer.id);
@@ -236,7 +332,7 @@ B2AE.PS.text = function (layer, doc) {
 };
 
 // Duplicate the given layers into a new document, merge, crop, save PNG.
-B2AE.PS.png = function (ids, doc, folder, name, keepBlend) {
+B2AE.PS.png = function (ids, doc, folder, name, keepBlend, stripFx) {
     B2AE.PS.selectMany(ids);
     var d = new ActionDescriptor();
     var r = new ActionReference();
@@ -258,6 +354,13 @@ B2AE.PS.png = function (ids, doc, folder, name, keepBlend) {
         var single = ids.length === 1;
         var op = 100;
         if (single) { try { op = tmp.layers[0].opacity; tmp.layers[0].opacity = 100; } catch (e1) {} }
+        var fxStripped = false;
+        if (stripFx && single) {
+            // layer styles are rebuilt as live AE layer styles: export the content only
+            try { tmp.activeLayer = tmp.layers[0]; } catch (eA) {}
+            try { tmp.layers[0].fillOpacity = 100; } catch (eF) {}
+            fxStripped = B2AE.PS.clearStyle(tmp.layers[0].id);
+        }
         // merge into a single pixel layer (adds an empty layer so merge always works)
         tmp.artLayers.add();
         try { tmp.mergeVisibleLayers(); } catch (e2) {}
@@ -270,7 +373,7 @@ B2AE.PS.png = function (ids, doc, folder, name, keepBlend) {
             o.compression = 4;
             o.interlaced = false;
             tmp.saveAs(file, o, true, Extension.LOWERCASE);
-            result = { type: "image", name: name, file: file.name, x: b[0], y: b[1], w: b[2] - b[0], h: b[3] - b[1], scale: 1, opacity: op, blend: "NORMAL" };
+            result = { type: "image", name: name, file: file.name, x: b[0], y: b[1], w: b[2] - b[0], h: b[3] - b[1], scale: 1, opacity: op, blend: "NORMAL", fxStripped: fxStripped };
         }
     } finally {
         tmp.close(SaveOptions.DONOTSAVECHANGES);
@@ -314,62 +417,91 @@ B2AE.PS.isShapeLayer = function (layer) {
 B2AE.PS.convert = function (layer, doc, opts, folder, out, notes) {
     var name = layer.name;
     var d = B2AE.PS.desc(layer.id);
-    var exact = opts.exactFx !== false; // layer styles / masks -> PNG so it looks 100% the same
-    var item = null, i;
+    var bakeFx = opts.exactFx === true;      // true: merge layer styles into PNG pixels
+    var hidden = !layer.visible;
+    var item = null, i, n0 = out.length;
+    var styles = bakeFx ? null : B2AE.PS.readStyles(d, doc);
+    if (styles && styles.unsupported.length) notes.push("style-partial:" + name + " (" + styles.unsupported.join(", ") + ")");
+    if (styles && !styles.list.length) styles = null;
+    var fillOp = 100;
+    try { fillOp = layer.fillOpacity; } catch (eFo) {}
+
+    function finish(it) {
+        if (!it) return;
+        if (hidden) it.hidden = true;
+        try { if (layer.grouped) it.clip = true; } catch (eG) {} // clipping mask -> AE track matte
+        out.push(it);
+    }
 
     if (layer.typename === "LayerSet") {
         var gMode = opts.groupMode;
         if (gMode === "single") gMode = "precomp"; // not available in PS
         if (gMode === "split" || gMode === "precomp") {
-            var masked = B2AE.PS.hasUserMask(d) || B2AE.PS.hasVectorMask(d) || B2AE.PS.hasFX(d);
-            if (gMode === "precomp" && masked && exact) {
+            var masked = B2AE.PS.hasUserMask(d) || B2AE.PS.hasVectorMask(d);
+            if (gMode === "precomp" && (masked || (bakeFx && B2AE.PS.hasFX(d)))) {
                 notes.push("group-to-png:" + name);
             } else {
                 var target = out, sub = [];
                 if (gMode === "precomp") target = sub;
                 for (i = layer.layers.length - 1; i >= 0; i--) { // bottom -> top
-                    if (layer.layers[i].visible) B2AE.PS.convert(layer.layers[i], doc, opts, folder, target, notes);
+                    var child = layer.layers[i];
+                    if (!child.visible && !opts.includeHidden) continue;
+                    var c0 = target.length;
+                    B2AE.PS.convert(child, doc, opts, folder, target, notes);
+                    if (hidden && gMode === "split") for (var h = c0; h < target.length; h++) target[h].hidden = true;
                 }
                 if (gMode === "precomp" && sub.length) {
                     var bm = String(layer.blendMode);
-                    out.push({
+                    var g = {
                         type: "group", name: name, items: sub, opacity: layer.opacity,
                         blend: B2AE.blendName(bm), passThrough: bm.indexOf("PASSTHROUGH") >= 0
-                    });
+                    };
+                    if (styles) { g.styles = styles; g.fillOpacity = fillOp; g.passThrough = false; }
+                    finish(g);
                 }
                 return;
             }
         }
-        item = B2AE.PS.png([layer.id], doc, folder, name, true);
-        if (item) { item.blend = B2AE.blendName(layer.blendMode); out.push(item); }
+        item = B2AE.PS.png([layer.id], doc, folder, name, true, false);
+        if (item) item.blend = B2AE.blendName(layer.blendMode);
+        finish(item);
         return;
     }
     if (B2AE.PS.isAdjustment(layer)) { notes.push("skip-adjustment:" + name); return; }
 
-    var styled = B2AE.PS.hasFX(d) || B2AE.PS.hasUserMask(d);
+    var userMask = B2AE.PS.hasUserMask(d);
+    var baked = bakeFx && B2AE.PS.hasFX(d);
     if (layer.kind == LayerKind.TEXT) {
-        if (styled && exact && opts.textMode !== "png") notes.push("styled-to-png:" + name);
-        else if (B2AE.PS.hasVectorMask(d) && exact && opts.textMode !== "png") notes.push("styled-to-png:" + name);
+        if (opts.textMode !== "png" && (baked || userMask || B2AE.PS.hasVectorMask(d))) notes.push("styled-to-png:" + name);
         else if (opts.textMode === "text") item = B2AE.PS.text(layer, doc);
         else if (opts.textMode === "shape") {
             item = B2AE.PS.textToShape(layer, doc);
             if (!item) notes.push("text-to-png:" + name);
         }
+        if (item && fillOp < 100) {
+            if (styles) { /* fill opacity set on the AE layer style */ }
+            else item.opacity = (item.opacity === undefined ? 100 : item.opacity) * fillOp / 100;
+        }
     } else if (opts.vectorMode === "shape" && B2AE.PS.isShapeLayer(layer)) {
-        if (styled && exact) notes.push("styled-to-png:" + name);
+        if (baked || userMask) notes.push("styled-to-png:" + name);
         else {
             item = B2AE.PS.shape(layer, doc);
             if (!item) notes.push("vector-to-png:" + name);
+            else if (styles) item.groups[0].op = 100; // fill opacity -> AE Blending Options
         }
     }
     if (!item) {
-        item = B2AE.PS.png([layer.id], doc, folder, name, true);
-        if (item) item.blend = B2AE.blendName(layer.blendMode);
+        item = B2AE.PS.png([layer.id], doc, folder, name, true, !!styles);
+        if (item) {
+            item.blend = B2AE.blendName(layer.blendMode);
+            if (styles && !item.fxStripped) { // could not strip: styles are already in the pixels
+                styles = null;
+                notes.push("style-baked:" + name);
+            }
+        }
     }
-    if (item) {
-        try { if (layer.grouped) item.clip = true; } catch (eG) {} // clipping mask -> AE track matte
-        out.push(item);
-    }
+    if (item && styles) { item.styles = styles; item.fillOpacity = fillOp; }
+    finish(item);
 };
 
 function B2AE_run(opts) {
@@ -403,7 +535,7 @@ function B2AE_run(opts) {
             opts.comp = "new"; opts.align = "topleft";
             for (var w = doc.layers.length - 1; w >= 0; w--) { // bottom -> top
                 var L = doc.layers[w];
-                if (!L.visible) continue;
+                if (!L.visible && !opts.includeHidden) continue;
                 try { B2AE.PS.convert(L, doc, opts, folder, pkg.items, notes); }
                 catch (eW) { notes.push("error:" + L.name + " - " + eW.toString()); }
             }

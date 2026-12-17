@@ -121,7 +121,9 @@ B2AE.AI.png = function (items, ctx, opts, folder, name) {
     try {
         var dups = [];
         for (i = items.length - 1; i >= 0; i--) { // bottom -> top keeps stacking order
-            dups.push(items[i].duplicate(tmp.layers[0], ElementPlacement.PLACEATBEGINNING));
+            var dp = items[i].duplicate(tmp.layers[0], ElementPlacement.PLACEATBEGINNING);
+            try { dp.hidden = false; } catch (eHd) {}
+            dups.push(dp);
         }
         // translation between the two documents' coordinate systems
         var dvb = dups[dups.length - 1].visibleBounds; // copy of items[0]
@@ -231,11 +233,20 @@ B2AE.AI.shapeItem = function (name, groups, item) {
     };
 };
 
-// Convert one top-level selected item. Pushes into out (bottom -> top).
+// Convert one item. Pushes into out (bottom -> top). Hidden items are kept
+// (switched off in AE) when opts.includeHidden is set.
 B2AE.AI.convert = function (item, ctx, opts, folder, out, notes) {
+    var hid = false;
+    try { hid = !!item.hidden; } catch (eH) {}
+    if (hid && !opts.includeHidden) return;
+    var n0 = out.length;
+    B2AE.AI.convertInner(item, ctx, opts, folder, out, notes);
+    if (hid) for (var k = n0; k < out.length; k++) out[k].hidden = true;
+};
+
+B2AE.AI.convertInner = function (item, ctx, opts, folder, out, notes) {
     var name = item.name || item.typename.replace("Item", "");
     var groups, ok, i;
-    try { if (item.hidden) return; } catch (eH) {}
     if (item.typename === "PathItem" && item.guides) return;
 
     if (item.typename === "TextFrame") {
@@ -246,6 +257,7 @@ B2AE.AI.convert = function (item, ctx, opts, folder, out, notes) {
         if (opts.textMode === "shape") {
             var dup = item.duplicate();
             var outl = null;
+            try { dup.hidden = false; } catch (eHd) {}
             try {
                 outl = dup.createOutline();
                 groups = [];
@@ -343,30 +355,48 @@ B2AE.AI.layerChildren = function (layer) {
     return subsOnTop ? items.concat(subs) : subs.concat(items);
 };
 
-B2AE.AI.convertLayer = function (layer, ctx, opts, folder, out, notes) {
-    if (!layer.visible) return;
+B2AE.AI.wasHidden = function (layer, saved) {
+    for (var i = 0; i < saved.length; i++) if (saved[i].l === layer) return !saved[i].visible;
+    try { return !layer.visible; } catch (e) { return false; }
+};
+
+// convert a sub-layer (or top layer) and push it: precomp group or flat items
+B2AE.AI.pushLayer = function (L, ctx, opts, folder, out, notes, saved) {
+    var hid = B2AE.AI.wasHidden(L, saved);
+    if (hid && !opts.includeHidden) return;
+    if (opts.groupMode === "precomp") {
+        var sub = [];
+        B2AE.AI.convertLayer(L, ctx, opts, folder, sub, notes, saved);
+        if (sub.length) {
+            var g = { type: "group", name: L.name, items: sub, opacity: L.opacity, blend: B2AE.blendName(L.blendingMode) };
+            if (hid) g.hidden = true;
+            out.push(g);
+        }
+    } else {
+        var n0 = out.length;
+        B2AE.AI.convertLayer(L, ctx, opts, folder, out, notes, saved);
+        if (hid) for (var k = n0; k < out.length; k++) out[k].hidden = true;
+    }
+};
+
+B2AE.AI.convertLayer = function (layer, ctx, opts, folder, out, notes, saved) {
     var kids = B2AE.AI.layerChildren(layer);
     for (var i = 0; i < kids.length; i++) {
         var k = kids[i];
         try {
-            if (!k.isLayer) { B2AE.AI.convert(k.o, ctx, opts, folder, out, notes); continue; }
-            if (!k.o.visible) continue;
-            if (opts.groupMode === "precomp") {
-                var sub = [];
-                B2AE.AI.convertLayer(k.o, ctx, opts, folder, sub, notes);
-                if (sub.length) out.push({ type: "group", name: k.o.name, items: sub, opacity: k.o.opacity, blend: B2AE.blendName(k.o.blendingMode) });
-            } else {
-                B2AE.AI.convertLayer(k.o, ctx, opts, folder, out, notes);
-            }
+            if (!k.isLayer) B2AE.AI.convert(k.o, ctx, opts, folder, out, notes);
+            else B2AE.AI.pushLayer(k.o, ctx, opts, folder, out, notes, saved);
         } catch (e) {
             notes.push("error:" + (k.o.name || "item") + " - " + e.toString());
         }
     }
 };
 
+// make every layer visible + unlocked while converting (restored afterwards)
 B2AE.AI.unlockAll = function (layers, saved) {
     for (var i = 0; i < layers.length; i++) {
-        saved.push({ l: layers[i], locked: layers[i].locked });
+        saved.push({ l: layers[i], locked: layers[i].locked, visible: layers[i].visible });
+        try { layers[i].visible = true; } catch (e0) {}
         try { layers[i].locked = false; } catch (e) {}
         B2AE.AI.unlockAll(layers[i].layers, saved);
     }
@@ -425,19 +455,14 @@ B2AE.AI.runWholeFile = function (doc, opts) {
     try {
         for (var i = doc.layers.length - 1; i >= 0; i--) { // bottom -> top
             var L = doc.layers[i];
-            if (!L.visible) continue;
-            try {
-                if (opts.groupMode === "precomp") {
-                    var sub = [];
-                    B2AE.AI.convertLayer(L, ctx, opts, folder, sub, notes);
-                    if (sub.length) pkg.items.push({ type: "group", name: L.name, items: sub, opacity: L.opacity, blend: B2AE.blendName(L.blendingMode) });
-                } else {
-                    B2AE.AI.convertLayer(L, ctx, opts, folder, pkg.items, notes);
-                }
-            } catch (e1) { notes.push("error:" + L.name + " - " + e1.toString()); }
+            try { B2AE.AI.pushLayer(L, ctx, opts, folder, pkg.items, notes, saved); }
+            catch (e1) { notes.push("error:" + L.name + " - " + e1.toString()); }
         }
     } finally {
-        for (var j = saved.length - 1; j >= 0; j--) { try { saved[j].l.locked = saved[j].locked; } catch (e2) {} }
+        for (var j = saved.length - 1; j >= 0; j--) {
+            try { saved[j].l.visible = saved[j].visible; } catch (e2) {}
+            try { saved[j].l.locked = saved[j].locked; } catch (e3) {}
+        }
         try { if (sel) doc.selection = sel; } catch (e3) {}
     }
     return B2AE.finish(pkg, folder, notes);

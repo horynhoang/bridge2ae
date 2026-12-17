@@ -5,7 +5,7 @@
   var $ = function (id) { return document.getElementById(id); };
   var host = "ILST";
   var busy = false;
-  var FIELDS = ["vectorMode", "textMode", "groupMode", "pngScale", "comp", "align", "fps", "duration", "exactFx"];
+  var FIELDS = ["vectorMode", "textMode", "groupMode", "pngScale", "comp", "align", "fps", "duration", "exactFx", "includeHidden"];
   function val(id) { var el = $(id); return el.type === "checkbox" ? el.checked : el.value; }
   function setVal(id, v) { var el = $(id); if (el.type === "checkbox") el.checked = !!v; else el.value = v; }
 
@@ -45,7 +45,7 @@
   }
 
   // ---------- settings ----------
-  function storeKey() { return "bridge2ae.settings.v2." + host; }
+  function storeKey() { return "bridge2ae.settings.v3." + host; }
   function loadSettings() {
     var s = {};
     try { s = JSON.parse(localStorage.getItem(storeKey()) || "{}"); } catch (e) {}
@@ -67,6 +67,7 @@
       fps: Number($("fps").value) || 30,
       duration: Number($("duration").value) || 10,
       exactFx: $("exactFx").checked,
+      includeHidden: $("includeHidden").checked,
       mergeAll: false,
       wholeFile: false
     };
@@ -119,7 +120,9 @@
     "vector-to-png": "Không chuyển được thành vector (gradient/pattern/nét đứt/clipping…), đã chuyển sang PNG",
     "text-to-png": "Không outline được chữ, đã chuyển sang PNG",
     "skip-adjustment": "Bỏ qua adjustment layer",
-    "styled-to-png": "Có layer style / mask nên đã chuyển sang PNG để giữ đúng hình",
+    "styled-to-png": "Có mask (hoặc đang gộp layer style) nên nội dung chuyển sang PNG – layer style vẫn giữ sửa được",
+    "style-partial": "Một số layer style AE chưa hỗ trợ (gradient/pattern overlay, nhiều hiệu ứng cùng loại) nên bị bỏ",
+    "style-baked": "Không tách được layer style nên đã gộp vào PNG",
     "group-to-png": "Group có mask / layer style nên đã chuyển thành 1 PNG",
     "clipgroup-to-png": "Clipping mask phức tạp nên đã chuyển sang PNG",
     "pathtext-to-png": "Chữ chạy theo path nên đã chuyển sang PNG",

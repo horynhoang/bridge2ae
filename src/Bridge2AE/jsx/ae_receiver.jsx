@@ -16,7 +16,7 @@ function B2AE_AE_main(pkgPath) {
     var pkg = eval("(" + src + ")");
     var opts = pkg.opts || {};
     var pkgFolder = f.parent;
-    var ctx = { pkg: pkg, created: 0, errors: [], binFolder: null, assetFolder: pkgFolder };
+    var ctx = { pkg: pkg, created: 0, errors: [], binFolder: null, assetFolder: pkgFolder, styleJobs: [] };
 
     app.beginUndoGroup("Bridge2AE import");
     var comp;
@@ -53,7 +53,8 @@ function B2AE_AE_main(pkgPath) {
         } catch (eCopy) { ctx.assetFolder = pkgFolder; }
 
         B2AE_AE_build(comp, pkg.items, off, ctx);
-        if (newComp) comp.openInViewer();
+        if (ctx.styleJobs.length) B2AE_AE_applyAllStyles(ctx);
+        if (newComp || ctx.styleJobs.length) comp.openInViewer();
     } finally {
         app.endUndoGroup();
     }
@@ -90,6 +91,9 @@ function B2AE_AE_build(comp, items, off, ctx) {
             if (!layer) continue;
             B2AE_AE_common(layer, it);
             ctx.created++;
+            if (it.styles && it.styles.list && it.styles.list.length) {
+                ctx.styleJobs.push({ comp: comp, layer: layer, styles: it.styles, fillOpacity: it.fillOpacity, name: it.name });
+            }
             if (it.clip && base) {
                 try {
                     layer.setTrackMatte(base, TrackMatteType.ALPHA); // AE 2023+
@@ -114,6 +118,100 @@ function B2AE_AE_common(layer, it) {
     if (it.blend && it.blend !== "NORMAL") {
         try { layer.blendingMode = BlendingMode[it.blend]; } catch (e2) {}
     }
+    if (it.hidden) { try { layer.enabled = false; } catch (e3) {} } // hidden in PS / AI -> eye off
+}
+
+// ---------- Photoshop layer styles -> live AE layer styles ----------
+var B2AE_AE_STYLE_CMD = {
+    dropShadow: "Drop Shadow", innerShadow: "Inner Shadow", outerGlow: "Outer Glow", innerGlow: "Inner Glow",
+    bevelEmboss: "Bevel and Emboss", chromeFX: "Satin", solidFill: "Color Overlay", frameFX: "Stroke"
+};
+var B2AE_AE_STYLE_ENUMS = {
+    "frameFX/style": { outsetFrame: 1, insetFrame: 2, centeredFrame: 3 },
+    "bevelEmboss/bevelStyle": { outerBevel: 1, innerBevel: 2, emboss: 3, pillowEmboss: 4, strokeEmboss: 5 },
+    "bevelEmboss/bevelTechnique": { softMatte: 1, preciseMatte: 2, slopeLimitMatte: 3 },
+    "bevelEmboss/bevelDirection": { stampIn: 1, stampOut: 2 },
+    "innerGlow/innerGlowSource": { centerGlow: 1, edgeGlow: 2 }
+};
+
+function B2AE_AE_findProp(group, re) {
+    for (var i = 1; i <= group.numProperties; i++) {
+        var p = group.property(i);
+        if (re.test(p.name) || re.test(p.matchName)) return p;
+        if (p.numProperties) { var r = B2AE_AE_findProp(p, re); if (r) return r; }
+    }
+    return null;
+}
+
+// Turn on one layer style on the (selected) layer; returns its property group or null
+function B2AE_AE_addStyle(layer, type, cmdName) {
+    function group() { try { return layer.property("ADBE Layer Styles").property(type + "/enabled"); } catch (e) { return null; } }
+    function isOn(g) { try { return g && g.enabled !== false; } catch (e) { return !!g; } }
+    var g = group();
+    if (g && isOn(g) && g.numProperties) { // maybe already there
+        try { if (layer.property("ADBE Layer Styles").enabled && g.enabled) return g; } catch (e0) {}
+    }
+    var fx = layer.property("ADBE Effect Parade"), nFx = fx.numProperties;
+    var cmd = 0;
+    try { cmd = app.findMenuCommandId(cmdName); } catch (e1) {}
+    if (cmd) {
+        try { app.executeCommand(cmd); } catch (e2) {}
+        // a same-named EFFECT may have been added instead (e.g. Generate > Stroke): undo that
+        while (fx.numProperties > nFx) { try { fx.property(fx.numProperties).remove(); } catch (e3) { break; } }
+    }
+    g = group();
+    if (g && !isOn(g)) { try { g.enabled = true; } catch (e4) {} }
+    try { if (!layer.property("ADBE Layer Styles").enabled) layer.property("ADBE Layer Styles").enabled = true; } catch (e5) {}
+    g = group();
+    return (g && isOn(g)) ? g : null;
+}
+
+function B2AE_AE_applyAllStyles(ctx) {
+    var currentComp = null;
+    for (var j = 0; j < ctx.styleJobs.length; j++) {
+        var job = ctx.styleJobs[j];
+        try {
+            if (job.comp !== currentComp) { job.comp.openInViewer(); currentComp = job.comp; }
+            B2AE_AE_applyStyles(job, ctx);
+        } catch (e) {
+            ctx.errors.push((job.name || "layer") + " style: " + e.toString());
+        }
+    }
+}
+
+function B2AE_AE_applyStyles(job, ctx) {
+    var comp = job.comp, layer = job.layer;
+    var sel = comp.selectedLayers;
+    for (var i = 0; i < sel.length; i++) sel[i].selected = false;
+    layer.selected = true;
+    var list = job.styles.list;
+    for (var s = 0; s < list.length; s++) {
+        var st = list[s], cmdName = B2AE_AE_STYLE_CMD[st.type];
+        if (!cmdName) continue;
+        var grp = B2AE_AE_addStyle(layer, st.type, cmdName);
+        if (!grp) { ctx.errors.push(job.name + ": could not add layer style " + cmdName); continue; }
+        for (var k in st.props) {
+            if (!st.props.hasOwnProperty(k)) continue;
+            var p = grp.property(st.type + "/" + k);
+            if (!p) continue;
+            var v = st.props[k];
+            if (v instanceof Array && v.length === 3) v = [v[0], v[1], v[2], 1];
+            try { p.setValue(v); } catch (eV) {}
+        }
+        for (var en in st.enums) {
+            if (!st.enums.hasOwnProperty(en)) continue;
+            var map = B2AE_AE_STYLE_ENUMS[st.type + "/" + en];
+            if (!map || map[st.enums[en]] === undefined) continue;
+            try { grp.property(st.type + "/" + en).setValue(map[st.enums[en]]); } catch (eE) {}
+        }
+    }
+    if (job.fillOpacity !== undefined && job.fillOpacity < 100) {
+        try {
+            var fo = B2AE_AE_findProp(layer.property("ADBE Layer Styles"), /Fill Opacity/i);
+            if (fo) fo.setValue(job.fillOpacity);
+        } catch (eF) {}
+    }
+    layer.selected = false;
 }
 
 function B2AE_AE_makeShape(P, dx, dy) {
@@ -266,8 +364,14 @@ $.global.B2AE_AE_bin = B2AE_AE_bin;
 $.global.B2AE_AE_collectImages = B2AE_AE_collectImages;
 $.global.B2AE_AE_build = B2AE_AE_build;
 $.global.B2AE_AE_common = B2AE_AE_common;
+$.global.B2AE_AE_findProp = B2AE_AE_findProp;
+$.global.B2AE_AE_addStyle = B2AE_AE_addStyle;
+$.global.B2AE_AE_applyAllStyles = B2AE_AE_applyAllStyles;
+$.global.B2AE_AE_applyStyles = B2AE_AE_applyStyles;
 $.global.B2AE_AE_makeShape = B2AE_AE_makeShape;
 $.global.B2AE_AE_group = B2AE_AE_group;
 $.global.B2AE_AE_shape = B2AE_AE_shape;
 $.global.B2AE_AE_text = B2AE_AE_text;
 $.global.B2AE_AE_image = B2AE_AE_image;
+$.global.B2AE_AE_STYLE_CMD = B2AE_AE_STYLE_CMD;
+$.global.B2AE_AE_STYLE_ENUMS = B2AE_AE_STYLE_ENUMS;
