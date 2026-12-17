@@ -75,7 +75,13 @@
 
   <section class="card">
     <h3>Đích trong After Effects</h3>
-    <p class="hint" style="margin:0 0 4px">“Nhập nguyên file” luôn tạo comp mới đúng kích thước file. Mọi layer giữ nguyên vị trí và kích thước, scale 100%.</p>
+    <label class="field"><span>Nhập nguyên file</span>
+      <select id="fileMode">
+        <option value="native">Như AE: import file gốc (PSD/AI)</option>
+        <option value="rebuild">Bridge2AE dựng lại (chữ, shape, layer style)</option>
+      </select>
+    </label>
+    <p class="hint" style="margin:0 0 4px">“Nhập nguyên file” luôn tạo comp mới đúng kích thước file, mọi layer giữ nguyên vị trí.</p>
     <label class="field"><span>Comp</span>
       <select id="comp">
         <option value="active">Comp đang mở</option>

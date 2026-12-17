@@ -143,7 +143,15 @@ B2AE.PS.readEffect = function (type, e, scale, light, doc) {
     return { type: type, props: props, enums: enums };
 };
 
-// -> null | { list: [...], unsupported: [...] }
+// Effects that draw OUTSIDE the layer's pixels. If one of these has to be baked,
+// live AE styles would also wrap the baked pixels -> bake everything instead.
+B2AE.PS.STYLE_EXTERIOR = { dropShadow: 1, outerGlow: 1, frameFX: 1 };
+
+// -> null | {
+//   list:   effects rebuilt as live AE layer styles,
+//   plan:   { type: [true/false per enabled instance] }  true = keep in pixels (bake), false = live
+//   baked:  names of baked effects (for the log),
+//   bakeAll: true when everything must stay in the pixels }
 B2AE.PS.readStyles = function (d, doc) {
     if (!B2AE.PS.hasFX(d)) return null;
     var fx = d.getObjectValue(sTID("layerEffects"));
@@ -153,30 +161,139 @@ B2AE.PS.readStyles = function (d, doc) {
     var light = B2AE.PS.globalLight();
     var keys = {}, i, j;
     for (i = 0; i < fx.count; i++) keys[typeIDToStringID(fx.getKey(i))] = fx.getKey(i);
-    var res = { list: [], unsupported: [] };
+    var res = { list: [], plan: {}, baked: [], bakeAll: false, fx: fx };
     for (var name in keys) {
         if (!keys.hasOwnProperty(name) || name === "scale" || name === "masterFXSwitch") continue;
         var base = name.replace(/Multi$/, "");
-        if (base !== name || !keys[base + "Multi"]) {
-            var found = [];
-            var t = fx.getType(keys[name]);
-            if (t == DescValueType.LISTTYPE) {
-                var L = fx.getList(keys[name]);
-                for (j = 0; j < L.count; j++) { var o = L.getObjectValue(j); if (B2AE.PS.fxEnabled(o)) found.push(o); }
-            } else if (t == DescValueType.OBJECTTYPE) {
-                var o2 = fx.getObjectValue(keys[name]);
-                if (B2AE.PS.fxEnabled(o2)) found.push(o2);
+        if (base === name && keys[base + "Multi"]) continue; // the Multi list is the real one
+        var found = [];
+        var t = fx.getType(keys[name]);
+        if (t == DescValueType.LISTTYPE) {
+            var L = fx.getList(keys[name]);
+            for (j = 0; j < L.count; j++) { var o = L.getObjectValue(j); if (B2AE.PS.fxEnabled(o)) found.push(o); }
+        } else if (t == DescValueType.OBJECTTYPE) {
+            var o2 = fx.getObjectValue(keys[name]);
+            if (B2AE.PS.fxEnabled(o2)) found.push(o2);
+        }
+        if (!found.length) continue;
+        var plan = [];
+        for (j = 0; j < found.length; j++) {
+            var live = false;
+            if (j === 0 && B2AE.PS.STYLE_SUPPORTED[base]) {
+                var eff = B2AE.PS.readEffect(base, found[0], scale, light, doc);
+                if (!(base === "frameFX" && eff.enums.paintType && eff.enums.paintType !== "solidColor")) {
+                    res.list.push(eff);
+                    live = true;
+                }
             }
-            if (!found.length) continue;
-            if (!B2AE.PS.STYLE_SUPPORTED[base]) { res.unsupported.push(base); continue; }
-            if (found.length > 1) res.unsupported.push(base + " x" + found.length);
-            var eff = B2AE.PS.readEffect(base, found[0], scale, light, doc);
-            if (base === "frameFX" && eff.enums.paintType && eff.enums.paintType !== "solidColor") { res.unsupported.push("frameFX gradient"); continue; }
-            res.list.push(eff);
+            plan.push(!live);
+            if (!live) {
+                res.baked.push(base + (found.length > 1 ? " #" + (j + 1) : ""));
+                if (B2AE.PS.STYLE_EXTERIOR[base]) res.bakeAll = true;
+            }
+        }
+        res.plan[base] = plan;
+    }
+    if (!res.list.length && !res.baked.length) return null;
+    if (!res.list.length) res.bakeAll = true; // nothing live: keep everything in the pixels
+    if (res.bakeAll) res.list = [];
+    return res;
+};
+
+// ---------- copy an ActionDescriptor (to switch single effects off) ----------
+B2AE.PS.copyList = function (src) {
+    var l = new ActionList();
+    for (var i = 0; i < src.count; i++) {
+        var t = src.getType(i);
+        if (t == DescValueType.OBJECTTYPE) l.putObject(src.getObjectType(i), B2AE.PS.copyDesc(src.getObjectValue(i)));
+        else if (t == DescValueType.BOOLEANTYPE) l.putBoolean(src.getBoolean(i));
+        else if (t == DescValueType.INTEGERTYPE) l.putInteger(src.getInteger(i));
+        else if (t == DescValueType.DOUBLETYPE) l.putDouble(src.getDouble(i));
+        else if (t == DescValueType.UNITDOUBLE) l.putUnitDouble(src.getUnitDoubleType(i), src.getUnitDoubleValue(i));
+        else if (t == DescValueType.STRINGTYPE) l.putString(src.getString(i));
+        else if (t == DescValueType.ENUMERATEDTYPE) l.putEnumerated(src.getEnumerationType(i), src.getEnumerationValue(i));
+        else if (t == DescValueType.LISTTYPE) l.putList(B2AE.PS.copyList(src.getList(i)));
+        else if (t == DescValueType.REFERENCETYPE) l.putReference(src.getReference(i));
+        else if (t == DescValueType.CLASSTYPE) l.putClass(src.getClass(i));
+        else if (t == DescValueType.RAWTYPE) l.putData(src.getData(i));
+    }
+    return l;
+};
+
+B2AE.PS.copyDesc = function (src) {
+    var d = new ActionDescriptor();
+    for (var i = 0; i < src.count; i++) {
+        var k = src.getKey(i), t = src.getType(k);
+        if (t == DescValueType.OBJECTTYPE) d.putObject(k, src.getObjectType(k), B2AE.PS.copyDesc(src.getObjectValue(k)));
+        else if (t == DescValueType.BOOLEANTYPE) d.putBoolean(k, src.getBoolean(k));
+        else if (t == DescValueType.INTEGERTYPE) d.putInteger(k, src.getInteger(k));
+        else if (t == DescValueType.DOUBLETYPE) d.putDouble(k, src.getDouble(k));
+        else if (t == DescValueType.UNITDOUBLE) d.putUnitDouble(k, src.getUnitDoubleType(k), src.getUnitDoubleValue(k));
+        else if (t == DescValueType.STRINGTYPE) d.putString(k, src.getString(k));
+        else if (t == DescValueType.ENUMERATEDTYPE) d.putEnumerated(k, src.getEnumerationType(k), src.getEnumerationValue(k));
+        else if (t == DescValueType.LISTTYPE) d.putList(k, B2AE.PS.copyList(src.getList(k)));
+        else if (t == DescValueType.REFERENCETYPE) d.putReference(k, src.getReference(k));
+        else if (t == DescValueType.CLASSTYPE) d.putClass(k, src.getClass(k));
+        else if (t == DescValueType.RAWTYPE) d.putData(k, src.getData(k));
+        else if (t == DescValueType.LARGEINTEGERTYPE) d.putLargeInteger(k, src.getLargeInteger(k));
+    }
+    return d;
+};
+
+// layerEffects copy where the LIVE effects are switched off (baked ones stay on)
+B2AE.PS.bakeOnlyFx = function (styles) {
+    var fx = styles.fx, out = B2AE.PS.copyDesc(fx), i, j;
+    for (i = 0; i < fx.count; i++) {
+        var k = fx.getKey(i), name = typeIDToStringID(k), base = name.replace(/Multi$/, "");
+        var plan = styles.plan[base];
+        if (!plan) continue;
+        var t = fx.getType(k);
+        if (t == DescValueType.LISTTYPE) {
+            var src = fx.getList(k), l = new ActionList(), n = 0;
+            for (j = 0; j < src.count; j++) {
+                var e = B2AE.PS.copyDesc(src.getObjectValue(j));
+                if (B2AE.PS.fxEnabled(src.getObjectValue(j))) { e.putBoolean(sTID("enabled"), !!plan[n]); n++; }
+                l.putObject(src.getObjectType(j), e);
+            }
+            out.putList(k, l);
+        } else if (t == DescValueType.OBJECTTYPE) {
+            var e2 = B2AE.PS.copyDesc(fx.getObjectValue(k));
+            if (B2AE.PS.fxEnabled(fx.getObjectValue(k))) e2.putBoolean(sTID("enabled"), !!plan[0]);
+            out.putObject(k, fx.getObjectType(k), e2);
         }
     }
-    if (!res.list.length && !res.unsupported.length) return null;
-    return res;
+    return out;
+};
+
+// number of enabled effect instances on a layer (Multi lists preferred)
+B2AE.PS.countFx = function (id) {
+    var d = B2AE.PS.desc(id);
+    if (!B2AE.PS.hasFX(d)) return 0;
+    var fx = d.getObjectValue(sTID("layerEffects")), keys = {}, n = 0, i, j;
+    for (i = 0; i < fx.count; i++) keys[typeIDToStringID(fx.getKey(i))] = fx.getKey(i);
+    for (var name in keys) {
+        if (!keys.hasOwnProperty(name) || name === "scale" || name === "masterFXSwitch") continue;
+        var base = name.replace(/Multi$/, "");
+        if (base === name && keys[base + "Multi"]) continue;
+        var t = fx.getType(keys[name]);
+        if (t == DescValueType.LISTTYPE) { var L = fx.getList(keys[name]); for (j = 0; j < L.count; j++) if (B2AE.PS.fxEnabled(L.getObjectValue(j))) n++; }
+        else if (t == DescValueType.OBJECTTYPE && B2AE.PS.fxEnabled(fx.getObjectValue(keys[name]))) n++;
+    }
+    return n;
+};
+
+// apply a layerEffects descriptor to a layer (by id)
+B2AE.PS.setFx = function (id, fxDesc) {
+    try {
+        var r = new ActionReference();
+        r.putProperty(cTID("Prpr"), sTID("layerEffects"));
+        r.putIdentifier(cTID("Lyr "), id);
+        var d = new ActionDescriptor();
+        d.putReference(cTID("null"), r);
+        d.putObject(cTID("T   "), sTID("layerEffects"), fxDesc);
+        executeAction(cTID("setd"), d, DialogModes.NO);
+        return true;
+    } catch (e) { return false; }
 };
 
 // remove the layer style of a layer (used on the temporary export copy only)
@@ -332,7 +449,9 @@ B2AE.PS.text = function (layer, doc) {
 };
 
 // Duplicate the given layers into a new document, merge, crop, save PNG.
-B2AE.PS.png = function (ids, doc, folder, name, keepBlend, stripFx) {
+// styles: null = keep all effects in the pixels; otherwise effects that are rebuilt
+// live in AE are removed from the exported pixels (unsupported ones stay baked).
+B2AE.PS.png = function (ids, doc, folder, name, keepBlend, styles) {
     B2AE.PS.selectMany(ids);
     var d = new ActionDescriptor();
     var r = new ActionReference();
@@ -355,11 +474,16 @@ B2AE.PS.png = function (ids, doc, folder, name, keepBlend, stripFx) {
         var op = 100;
         if (single) { try { op = tmp.layers[0].opacity; tmp.layers[0].opacity = 100; } catch (e1) {} }
         var fxStripped = false;
-        if (stripFx && single) {
-            // layer styles are rebuilt as live AE layer styles: export the content only
+        if (styles && !styles.bakeAll && single) {
             try { tmp.activeLayer = tmp.layers[0]; } catch (eA) {}
-            try { tmp.layers[0].fillOpacity = 100; } catch (eF) {}
-            fxStripped = B2AE.PS.clearStyle(tmp.layers[0].id);
+            try { tmp.layers[0].fillOpacity = 100; } catch (eF) {} // fill opacity is set on the AE style
+            var tid = tmp.layers[0].id;
+            if (!styles.baked.length) {
+                fxStripped = B2AE.PS.clearStyle(tid); // everything is rebuilt live
+            } else {
+                // keep only the unsupported effects in the pixels
+                fxStripped = B2AE.PS.setFx(tid, B2AE.PS.bakeOnlyFx(styles)) && B2AE.PS.countFx(tid) === styles.baked.length;
+            }
         }
         // merge into a single pixel layer (adds an empty layer so merge always works)
         tmp.artLayers.add();
@@ -421,8 +545,14 @@ B2AE.PS.convert = function (layer, doc, opts, folder, out, notes) {
     var hidden = !layer.visible;
     var item = null, i, n0 = out.length;
     var styles = bakeFx ? null : B2AE.PS.readStyles(d, doc);
-    if (styles && styles.unsupported.length) notes.push("style-partial:" + name + " (" + styles.unsupported.join(", ") + ")");
-    if (styles && !styles.list.length) styles = null;
+    if (styles && styles.bakeAll) {
+        if (styles.baked.length) notes.push("style-baked:" + name + " (" + styles.baked.join(", ") + ")");
+        styles = null; // every effect stays in the pixels
+        bakeFx = true;
+    } else if (styles && styles.baked.length) {
+        notes.push("style-partial:" + name + " (" + styles.baked.join(", ") + ")");
+    }
+    var needPixels = !!(styles && styles.baked.length); // baked effects need a PNG
     var fillOp = 100;
     try { fillOp = layer.fillOpacity; } catch (eFo) {}
 
@@ -438,7 +568,7 @@ B2AE.PS.convert = function (layer, doc, opts, folder, out, notes) {
         if (gMode === "single") gMode = "precomp"; // not available in PS
         if (gMode === "split" || gMode === "precomp") {
             var masked = B2AE.PS.hasUserMask(d) || B2AE.PS.hasVectorMask(d);
-            if (gMode === "precomp" && (masked || (bakeFx && B2AE.PS.hasFX(d)))) {
+            if (gMode === "precomp" && (masked || (bakeFx && B2AE.PS.hasFX(d)) || needPixels)) {
                 notes.push("group-to-png:" + name);
             } else {
                 var target = out, sub = [];
@@ -456,21 +586,29 @@ B2AE.PS.convert = function (layer, doc, opts, folder, out, notes) {
                         type: "group", name: name, items: sub, opacity: layer.opacity,
                         blend: B2AE.blendName(bm), passThrough: bm.indexOf("PASSTHROUGH") >= 0
                     };
-                    if (styles) { g.styles = styles; g.fillOpacity = fillOp; g.passThrough = false; }
+                    if (styles) { g.styles = { list: styles.list }; g.fillOpacity = fillOp; g.passThrough = false; }
                     finish(g);
                 }
                 return;
             }
         }
-        item = B2AE.PS.png([layer.id], doc, folder, name, true, false);
-        if (item) item.blend = B2AE.blendName(layer.blendMode);
+        item = B2AE.PS.png([layer.id], doc, folder, name, true, styles);
+        if (item) {
+            item.blend = B2AE.blendName(layer.blendMode);
+            if (styles && item.fxStripped) { item.styles = { list: styles.list }; item.fillOpacity = fillOp; }
+            else if (styles) { // could not separate: re-export with every effect baked
+                try { new File(folder.fsName + "/" + item.file).remove(); } catch (eRm) {}
+                item = B2AE.PS.png([layer.id], doc, folder, name, true, null);
+                if (item) item.blend = B2AE.blendName(layer.blendMode);
+            }
+        }
         finish(item);
         return;
     }
     if (B2AE.PS.isAdjustment(layer)) { notes.push("skip-adjustment:" + name); return; }
 
     var userMask = B2AE.PS.hasUserMask(d);
-    var baked = bakeFx && B2AE.PS.hasFX(d);
+    var baked = (bakeFx && B2AE.PS.hasFX(d)) || needPixels;
     if (layer.kind == LayerKind.TEXT) {
         if (opts.textMode !== "png" && (baked || userMask || B2AE.PS.hasVectorMask(d))) notes.push("styled-to-png:" + name);
         else if (opts.textMode === "text") item = B2AE.PS.text(layer, doc);
@@ -491,17 +629,50 @@ B2AE.PS.convert = function (layer, doc, opts, folder, out, notes) {
         }
     }
     if (!item) {
-        item = B2AE.PS.png([layer.id], doc, folder, name, true, !!styles);
+        item = B2AE.PS.png([layer.id], doc, folder, name, true, styles);
         if (item) {
             item.blend = B2AE.blendName(layer.blendMode);
-            if (styles && !item.fxStripped) { // could not strip: styles are already in the pixels
+            if (styles && !item.fxStripped) {
+                // could not separate the effects: re-export with every effect in the pixels
+                notes.push("style-baked:" + name + " (could not separate effects)");
+                try { new File(folder.fsName + "/" + item.file).remove(); } catch (eRm) {}
+                item = B2AE.PS.png([layer.id], doc, folder, name, true, null);
+                if (item) item.blend = B2AE.blendName(layer.blendMode);
                 styles = null;
-                notes.push("style-baked:" + name);
             }
         }
     }
-    if (item && styles) { item.styles = styles; item.fillOpacity = fillOp; }
+    if (item && styles) { item.styles = { list: styles.list }; item.fillOpacity = fillOp; }
     finish(item);
+};
+
+// Whole file, AE-native: save a max-compatibility PSD copy, AE imports it like File > Import.
+B2AE.PS.runNative = function (doc, opts) {
+    var folder = B2AE.makePkgFolder(doc.name);
+    var f = new File(folder.fsName + "/" + B2AE.safeName(doc.name) + ".psd");
+    var prev = null;
+    try { prev = app.preferences.maximizeCompatibility; app.preferences.maximizeCompatibility = QueryStateType.ALWAYS; } catch (e0) {}
+    try {
+        var so = new PhotoshopSaveOptions();
+        so.layers = true; so.embedColorProfile = true; so.alphaChannels = true; so.spotColors = true; so.annotations = false;
+        doc.saveAs(f, so, true, Extension.LOWERCASE); // as a copy: the open document is not touched
+    } finally {
+        try { if (prev !== null) app.preferences.maximizeCompatibility = prev; } catch (e1) {}
+    }
+    var texts = [];
+    (function walk(layers) {
+        for (var i = 0; i < layers.length; i++) {
+            var L = layers[i];
+            if (L.typename === "LayerSet") walk(L.layers);
+            else { try { if (L.kind == LayerKind.TEXT) texts.push(L.name); } catch (e2) {} }
+        }
+    })(doc.layers);
+    var pkg = {
+        source: "photoshop", docName: doc.name.replace(/\.[^.]+$/, ""),
+        docW: doc.width.as("px"), docH: doc.height.as("px"), opts: opts,
+        items: [{ type: "native", kind: "psd", file: f.name, textLayers: opts.textMode === "text" ? texts : [] }]
+    };
+    return B2AE.finish(pkg, folder, []);
 };
 
 function B2AE_run(opts) {
@@ -513,6 +684,7 @@ function B2AE_run(opts) {
         app.preferences.rulerUnits = Units.PIXELS;
         app.preferences.typeUnits = TypeUnits.PIXELS;
 
+        if (opts.wholeFile && opts.fileMode === "native") return B2AE.PS.runNative(doc, opts);
         var ids = B2AE.PS.selectedIDs();
         if (!ids.length && !opts.wholeFile) return B2AE.stringify({ ok: false, code: "NO_SELECTION" });
         // sort bottom -> top using itemIndex

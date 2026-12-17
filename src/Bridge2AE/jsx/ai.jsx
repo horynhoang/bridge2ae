@@ -406,6 +406,7 @@ function B2AE_run(opts) {
     try {
         if (!app.documents.length) return B2AE.stringify({ ok: false, code: "NO_DOC" });
         var doc = app.activeDocument;
+        if (opts.wholeFile && opts.fileMode === "native") return B2AE.AI.runNative(doc, opts);
         if (opts.wholeFile) return B2AE.AI.runWholeFile(doc, opts);
         var sel = doc.selection;
         if (!sel || !sel.length || sel.typename === "TextRange") {
@@ -470,3 +471,18 @@ B2AE.AI.runWholeFile = function (doc, opts) {
 
 // Make top-level functions global (this file is loaded with $.evalFile from inside B2AE_init)
 $.global.B2AE_run = B2AE_run;
+
+// Whole file, AE-native: AE imports the saved .ai like File > Import (Composition - Retain Layer Sizes)
+B2AE.AI.runNative = function (doc, opts) {
+    var path = null;
+    try { if (doc.saved && doc.fullName && doc.fullName.exists) path = doc.fullName.fsName; } catch (e) {}
+    if (!path) return B2AE.stringify({ ok: false, code: "NEED_SAVE" });
+    var ctx = B2AE.AI.ctx(doc);
+    var folder = B2AE.makePkgFolder(doc.name);
+    var pkg = {
+        source: "illustrator", docName: doc.name.replace(/\.[^.]+$/, ""),
+        docW: ctx.w, docH: ctx.h, opts: opts,
+        items: [{ type: "native", kind: "ai", path: path, toShapes: opts.vectorMode === "shape" }]
+    };
+    return B2AE.finish(pkg, folder, []);
+};

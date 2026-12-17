@@ -54,6 +54,12 @@ Bấm **chẩn đoán** ở góc khung Nhật ký, bôi đen phần kết quả 
    - **Tất cả → PNG:** chuyển mỗi layer hoặc đối tượng thành một ảnh.
    - **Gộp thành 1 PNG:** gộp toàn bộ vùng chọn thành một ảnh.
 
+### Hai kiểu "Nhập nguyên file" (chọn trong mục Đích trong After Effects)
+- **Như AE: import file gốc** (mặc định): kết quả giống hệt khi bạn tự `File › Import` file PSD/AI dạng *Composition – Retain Layer Sizes*, kể cả layer ẩn, group và cách AE xử lý layer style.
+  - **Photoshop:** panel lưu một bản sao PSD ở chế độ *Maximize Compatibility* (giúp AE đọc được những PSD trước đây import lỗi), rồi đổi các layer chữ thành text sửa được nếu mục Chữ đang chọn "Text layer".
+  - **Illustrator:** AE import từ file .ai đã lưu, nên hãy lưu file trước (Ctrl+S). Nếu mục Vector đang chọn "Shape layer", panel tự chạy *Create Shapes from Vector Layer*.
+- **Bridge2AE dựng lại:** panel tự dựng từng layer: chữ, shape vector, layer style sửa được, PNG đúng toạ độ (các phần bên dưới).
+
 ### Giữ đúng vị trí và kích thước
 - Mọi toạ độ được tính theo góc trên trái của canvas PSD hoặc artboard AI đang chọn. Layer trong AE có scale 100%. Mặc định vị trí là **Đúng toạ độ file**.
 - **Ảnh PNG** được canh theo lưới pixel của file và đặt anchor ở góc trên trái, nên không lệch dù chỉ nửa pixel. Ở AI, hiệu ứng như shadow hay glow được expand trước khi xuất nên không bị cắt mất.
@@ -61,7 +67,7 @@ Bấm **chẩn đoán** ở góc khung Nhật ký, bôi đen phần kết quả 
 - **Chữ:** anchor nằm ở đường baseline đầu tiên, giống trong PS/AI. Area/paragraph text được đổi tạm sang point text để lấy đúng baseline và đúng chỗ xuống dòng. Panel cũng giữ tracking, leading, co giãn ngang/dọc, baseline shift và góc xoay.
 - **Group / layer (Precomp):** mỗi group trở thành một precomp đúng kích thước file, đặt ở toạ độ (0,0), nên nội dung bên trong không bị dịch. Group pass-through được bật *Collapse Transformations* để blend mode vẫn tác động xuống các layer bên dưới.
 - **Clipping mask PS** được dựng lại thành track matte trong AE (cần AE 2023 trở lên). **Clipping group AI** trở thành precomp có mask vector.
-- **Layer style của Photoshop** (Drop Shadow, Inner Shadow, Outer/Inner Glow, Bevel & Emboss, Satin, Color Overlay, Stroke) được dựng lại thành **layer style trong After Effects** (Layer › Layer Styles), vẫn sửa được. Nội dung layer (chữ, shape, ảnh) được chuyển riêng, không gộp hiệu ứng vào. Panel cũng giữ góc global light và Fill Opacity. Gradient Overlay, Pattern Overlay, stroke dạng gradient và các hiệu ứng lặp cùng loại thì AE chưa nhận qua script, nên sẽ bị bỏ và có ghi trong nhật ký.
+- **Layer style của Photoshop** (Drop Shadow, Inner Shadow, Outer/Inner Glow, Bevel & Emboss, Satin, Color Overlay, Stroke) được dựng lại thành **layer style trong After Effects** (Layer › Layer Styles), vẫn sửa được. Nội dung layer (chữ, shape, ảnh) được chuyển riêng, không gộp hiệu ứng vào. Panel cũng giữ góc global light và Fill Opacity. Hiệu ứng AE chưa nhận qua script (Gradient/Pattern Overlay, stroke gradient, hiệu ứng lặp cùng loại) được **gộp vào ảnh**, các hiệu ứng còn lại vẫn sửa được. Nếu hiệu ứng phải gộp nằm ngoài hình (ví dụ drop shadow thứ hai), panel gộp toàn bộ hiệu ứng của layer đó vào ảnh để không bị sai hình.
 - Ô **Gộp layer style vào ảnh PNG** (mặc định tắt): bật lên nếu bạn muốn hiệu ứng được gộp vào ảnh, giống 100% nhưng không sửa được.
 - **Layer ẩn:** ô **Nhập cả layer ẩn** (mặc định bật) đưa cả layer và đối tượng đang ẩn trong PS/AI sang AE, ở trạng thái **tắt mắt**, để bạn bật lên khi cần.
 - Hiệu ứng của Illustrator (Effect › Stylize…) không đọc được qua script. Đối tượng chuyển thành PNG vẫn giữ hiệu ứng, còn đối tượng chuyển thành shape thì không giữ.

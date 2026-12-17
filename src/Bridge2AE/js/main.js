@@ -5,7 +5,7 @@
   var $ = function (id) { return document.getElementById(id); };
   var host = "ILST";
   var busy = false;
-  var FIELDS = ["vectorMode", "textMode", "groupMode", "pngScale", "comp", "align", "fps", "duration", "exactFx", "includeHidden"];
+  var FIELDS = ["vectorMode", "textMode", "groupMode", "pngScale", "comp", "align", "fps", "duration", "exactFx", "includeHidden", "fileMode"];
   function val(id) { var el = $(id); return el.type === "checkbox" ? el.checked : el.value; }
   function setVal(id, v) { var el = $(id); if (el.type === "checkbox") el.checked = !!v; else el.value = v; }
 
@@ -68,6 +68,7 @@
       duration: Number($("duration").value) || 10,
       exactFx: $("exactFx").checked,
       includeHidden: $("includeHidden").checked,
+      fileMode: $("fileMode").value,
       mergeAll: false,
       wholeFile: false
     };
@@ -121,8 +122,8 @@
     "text-to-png": "Không outline được chữ, đã chuyển sang PNG",
     "skip-adjustment": "Bỏ qua adjustment layer",
     "styled-to-png": "Có mask (hoặc đang gộp layer style) nên nội dung chuyển sang PNG – layer style vẫn giữ sửa được",
-    "style-partial": "Một số layer style AE chưa hỗ trợ (gradient/pattern overlay, nhiều hiệu ứng cùng loại) nên bị bỏ",
-    "style-baked": "Không tách được layer style nên đã gộp vào PNG",
+    "style-partial": "Hiệu ứng AE chưa hỗ trợ đã được gộp vào ảnh, các hiệu ứng còn lại vẫn là layer style sửa được",
+    "style-baked": "Có hiệu ứng nằm ngoài hình mà AE chưa hỗ trợ, nên gộp toàn bộ hiệu ứng của layer vào ảnh",
     "group-to-png": "Group có mask / layer style nên đã chuyển thành 1 PNG",
     "clipgroup-to-png": "Clipping mask phức tạp nên đã chuyển sang PNG",
     "pathtext-to-png": "Chữ chạy theo path nên đã chuyển sang PNG",
@@ -136,6 +137,7 @@
   }
   var CODE_TEXT = {
     NO_DOC: "Chưa mở file nào.",
+    NEED_SAVE: "Hãy lưu file Illustrator (Ctrl+S) rồi bấm lại – After Effects import từ file đã lưu.",
     NO_SELECTION: "Hãy chọn layer / đối tượng cần chuyển (hoặc bấm “Nhập nguyên file”).",
     NOTHING: "Không có gì để chuyển (đối tượng ẩn hoặc trống).",
     AE_NOT_RUNNING: "Không kết nối được After Effects. Mở AE và kiểm tra Bridge2AE Receiver đang chạy (dữ liệu đã lưu, có thể nhập lại thủ công).",

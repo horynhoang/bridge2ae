@@ -18,6 +18,8 @@ function B2AE_AE_main(pkgPath) {
     var pkgFolder = f.parent;
     var ctx = { pkg: pkg, created: 0, errors: [], binFolder: null, assetFolder: pkgFolder, styleJobs: [] };
 
+    if (pkg.items.length === 1 && pkg.items[0].type === "native") return B2AE_AE_native(pkg, pkgFolder, ctx);
+
     app.beginUndoGroup("Bridge2AE import");
     var comp;
     try {
@@ -59,6 +61,101 @@ function B2AE_AE_main(pkgPath) {
         app.endUndoGroup();
     }
     return "OK|" + ctx.created + "|" + (comp ? comp.name : "") + "|" + ctx.errors.join(" ; ");
+}
+
+// ---------- whole file the AE way (File > Import > Composition - Retain Layer Sizes) ----------
+function B2AE_AE_native(pkg, pkgFolder, ctx) {
+    var it = pkg.items[0];
+    var file = it.path ? new File(it.path) : new File(pkgFolder.fsName + "/" + it.file);
+    if (!file.exists) return "ERROR|File not found: " + file.fsName;
+    // keep the PSD copy next to the saved project, like other Bridge2AE assets
+    try {
+        if (!it.path && app.project.file) {
+            var dst = new Folder(app.project.file.parent.fsName + "/Bridge2AE_Assets/" + pkgFolder.name);
+            if (!dst.exists) dst.create();
+            if (file.copy(dst.fsName + "/" + file.name)) file = new File(dst.fsName + "/" + file.name);
+        }
+    } catch (eC) {}
+    app.beginUndoGroup("Bridge2AE import file");
+    var comp = null;
+    try {
+        var io = new ImportOptions(file);
+        var mode = null;
+        try { if (io.canImportAs(ImportAsType.COMP_CROPPED_LAYERS)) mode = ImportAsType.COMP_CROPPED_LAYERS; } catch (e0) {}
+        if (!mode) { try { if (io.canImportAs(ImportAsType.COMP)) mode = ImportAsType.COMP; } catch (e1) {} }
+        if (!mode) return "ERROR|After Effects cannot import this file as a composition: " + file.fsName;
+        io.importAs = mode;
+        var res = app.project.importFile(io);
+        comp = B2AE_AE_findComp(res, file);
+        if (!comp) return "ERROR|Import finished but no composition was found";
+        comp.openInViewer();
+        if (it.textLayers && it.textLayers.length) B2AE_AE_convertText(comp, it.textLayers, ctx);
+        if (it.toShapes) B2AE_AE_toShapes(comp, ctx);
+        comp.openInViewer();
+    } catch (e) {
+        ctx.errors.push(e.toString());
+    } finally {
+        app.endUndoGroup();
+    }
+    if (!comp) return "ERROR|" + ctx.errors.join(" ; ");
+    return "OK|" + comp.numLayers + "|" + comp.name + "|" + ctx.errors.join(" ; ");
+}
+
+function B2AE_AE_findComp(res, file) {
+    if (res && res instanceof CompItem) return res;
+    var base = decodeURI(file.name).replace(/\.[^.]+$/, "");
+    var best = null;
+    for (var i = app.project.numItems; i >= 1; i--) { // newest items are last
+        var c = app.project.item(i);
+        if (c instanceof CompItem && c.name.indexOf(base) === 0) { best = c; break; }
+    }
+    return best;
+}
+
+// all comps reachable from comp (comp + nested precomps of the import)
+function B2AE_AE_compTree(comp) {
+    var out = [comp], seen = {};
+    seen[comp.id] = true;
+    for (var k = 0; k < out.length; k++) {
+        for (var i = 1; i <= out[k].numLayers; i++) {
+            var src = out[k].layer(i).source;
+            if (src && src instanceof CompItem && !seen[src.id]) { seen[src.id] = true; out.push(src); }
+        }
+    }
+    return out;
+}
+
+function B2AE_AE_runOnLayers(comp, test, cmdName, ctx) {
+    var cmd = 0;
+    try { cmd = app.findMenuCommandId(cmdName); } catch (e) {}
+    if (!cmd) { ctx.errors.push("menu '" + cmdName + "' not found"); return; }
+    var comps = B2AE_AE_compTree(comp);
+    for (var c = 0; c < comps.length; c++) {
+        var cp = comps[c], targets = [];
+        for (var i = 1; i <= cp.numLayers; i++) { var L = cp.layer(i); if (test(L)) targets.push(L); }
+        if (!targets.length) continue;
+        cp.openInViewer();
+        var sel = cp.selectedLayers;
+        for (var s = 0; s < sel.length; s++) sel[s].selected = false;
+        for (var t = 0; t < targets.length; t++) targets[t].selected = true;
+        try { app.executeCommand(cmd); } catch (eX) { ctx.errors.push(cmdName + ": " + eX.toString()); }
+    }
+}
+
+// PSD text layers -> editable AE text (Layer > Create > Convert to Editable Text)
+function B2AE_AE_convertText(comp, names, ctx) {
+    var set = {};
+    for (var i = 0; i < names.length; i++) set[names[i]] = true;
+    B2AE_AE_runOnLayers(comp, function (L) {
+        return L.source && L.source instanceof FootageItem && set[L.name] === true;
+    }, "Convert to Editable Text", ctx);
+}
+
+// AI layers -> shape layers (Layer > Create > Create Shapes from Vector Layer)
+function B2AE_AE_toShapes(comp, ctx) {
+    B2AE_AE_runOnLayers(comp, function (L) {
+        return L.source && L.source instanceof FootageItem && /\.(ai|eps|pdf)$/i.test(L.source.file ? L.source.file.name : "");
+    }, "Create Shapes from Vector Layer", ctx);
 }
 
 function B2AE_AE_dim(v) { return Math.max(4, Math.min(30000, Math.round(v))); }
@@ -358,6 +455,12 @@ function B2AE_AE_image(comp, it, off, ctx) {
 
 // Make every function global, even when this file is loaded with $.evalFile from inside a function
 $.global.B2AE_AE_main = B2AE_AE_main;
+$.global.B2AE_AE_native = B2AE_AE_native;
+$.global.B2AE_AE_findComp = B2AE_AE_findComp;
+$.global.B2AE_AE_compTree = B2AE_AE_compTree;
+$.global.B2AE_AE_runOnLayers = B2AE_AE_runOnLayers;
+$.global.B2AE_AE_convertText = B2AE_AE_convertText;
+$.global.B2AE_AE_toShapes = B2AE_AE_toShapes;
 $.global.B2AE_AE_dim = B2AE_AE_dim;
 $.global.B2AE_AE_compName = B2AE_AE_compName;
 $.global.B2AE_AE_bin = B2AE_AE_bin;
