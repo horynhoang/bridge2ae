@@ -9,11 +9,16 @@
 */
 (function (thisObj) {
 
-    var WS_VERSION = "2026.12.21.4";        // tăng số này mỗi bản phát hành
+    var WS_VERSION = "2026.12.21.5";        // tăng số này mỗi bản phát hành
     var WS_SETTINGS = "WaterSortPanel";
     var WS_DEFAULT_SOURCE = "https://raw.githubusercontent.com/horynhoang/bridge2ae/watersort/WaterSort_Panel.jsx";
 
     var LIB = "var C=thisComp.layer(\"CTRL\"), P=thisComp.layer(\"PIVOT\"), PAL=thisComp.layer(\"PALETTE\");\nfunction gv(n){return C.effect(n)(1).value;}\nfunction gs(n,d){try{return C.effect(n)(1).value;}catch(e){return d;}}\n// m\u00e0u c\u1ee7a 1 kh\u1ed1i: tr\u1ed9n gi\u1eefa m\u00e0u th\u1eadt v\u00e0 m\u00e0u Hidden theo m\u1ee9c \u0111ang \u1ea9n h (1 = \u1ea9n h\u1eb3n)\nfunction pcol(run,kind){var a=PAL.effect(NAMES[run.c-1]+\" \"+kind)(\"Color\").value;if(run.h<=0.0005)return a;\n var b=PAL.effect(\"Hidden \"+kind)(\"Color\").value,h=run.h;return [a[0]+(b[0]-a[0])*h,a[1]+(b[1]-a[1])*h,a[2]+(b[2]-a[2])*h,1];}\nvar NAMES=[\"Empty\",\"Red\",\"Blue\",\"Green\",\"Yellow\",\"Cyan\",\"Purple\",\"Pink\",\"Orange\",\"Dark Green\",\"Magenta\",\"Brown\",\"Beige\",\"Turquoise\",\"Indigo\",\"Blue Gray\",\"Neon Green\",\"Hidden\"];\nvar HIDDEN=18, XL=-119.5, XR=119.5, TOP=-253.5, BC=253.5, RY=45, BASEW=239;\nfunction tc(p){return P.toComp(p);}\nfunction depth(A,w,h,th){var s=Math.abs(Math.sin(th)),c=Math.abs(Math.cos(th));\n if(s<1e-4)return A/w; if(c<1e-4)return A/h;\n var a=w*s,b=h*c,m=Math.min(a,b),M=Math.max(a,b),k=1/(s*c),Lm=m*k,tot=w*h; A=clamp(A,0,tot);\n var A1=k*m*m/2; if(A<=A1)return Math.sqrt(2*A/k); if(A<=A1+Lm*(M-m))return m+(A-A1)/Lm;\n return (a+b)-Math.sqrt(Math.max(0,2*(tot-A)/k));}\nfunction chord(y,Q){var xs=[],i,a,b;\n for(i=0;i<4;i++){a=Q[i];b=Q[(i+1)%4];\n  if((a[1]-y)*(b[1]-y)<=0&&Math.abs(b[1]-a[1])>1e-6)xs.push(a[0]+(b[0]-a[0])*(y-a[1])/(b[1]-a[1]));}\n if(xs.length<2){xs=[];var W=[[Q[0],Q[3]],[Q[1],Q[2]]];\n  for(i=0;i<2;i++){a=W[i][0];b=W[i][1];if(Math.abs(b[1]-a[1])>1e-6)xs.push(a[0]+(b[0]-a[0])*(y-a[1])/(b[1]-a[1]));}\n  if(xs.length<2)return [(Q[0][0]+Q[1][0])/2,0];}\n var mn=Math.min.apply(null,xs),mx=Math.max.apply(null,xs);return [(mn+mx)/2,mx-mn];}\nfunction liquid(){\n var t=[gv(\"Tier 1 (Bottom)\"),gv(\"Tier 2\"),gv(\"Tier 3\"),gv(\"Tier 4 (Top)\")],merge=gv(\"Merge Same Colors\"),runs=[],i;\n var f=[gv(\"Tier 1 Fill %\"),gv(\"Tier 2 Fill %\"),gv(\"Tier 3 Fill %\"),gv(\"Tier 4 Fill %\")];\n for(i=0;i<4;i++){var c=Math.round(t[i]),fi=clamp(f[i],0,100)/100;if(c<=1||fi<=0.001)continue;\n  var h=(c==HIDDEN)?1:(gs(\"Tier \"+(i+1)+\" Hidden\",0)?1-clamp(gs(\"Tier \"+(i+1)+\" Reveal %\",0),0,100)/100:0);\n  var r=runs.length?runs[runs.length-1]:null;\n  if(r&&merge&&r.c==c&&c!=HIDDEN&&h<0.001&&r.h<0.001)r.n+=fi;else runs.push({c:c,n:fi,h:h});}\n var tierH=gv(\"Tier Height\");\n var Q=[tc([XL,BC]),tc([XR,BC]),tc([XR,TOP]),tc([XL,TOP])];\n var w=length(Q[0],Q[1]),h=length(Q[0],Q[3]),sc=w/(XR-XL);\n var th=Math.atan2(Q[1][1]-Q[0][1],Q[1][0]-Q[0][0]);\n var low=Math.max(Q[0][1],Q[1][1],Q[2][1],Q[3][1]),cth=Math.abs(Math.cos(th)),Lfull=w/Math.max(cth,0.05);\n var y=[low],cum=0;\n for(i=0;i<runs.length;i++){cum+=w*runs[i].n*tierH*sc;y.push(low-depth(cum,w,h,th));}\n var cx=[],L=[],ry=[];\n for(i=0;i<y.length;i++){var ch=chord(y[i]-(i==0?0.01:0),Q);cx.push(ch[0]);L.push(ch[1]);ry.push(RY*sc*clamp(ch[1]/Lfull,0,1));}\n return {runs:runs,y:y,cx:cx,L:L,ry:ry,Q:Q,sc:sc,cth:cth,low:low,W:(w+h)*4,mx:(Q[0][0]+Q[2][0])/2};}\nvar L=liquid(),n=L.runs.length;\n";
+    var SOLVER = "var C=thisComp.layer(\"CTRL\"), P=thisComp.layer(\"PIVOT\"), PAL=thisComp.layer(\"PALETTE\");\nfunction gv(n){return C.effect(n)(1).value;}\nfunction gs(n,d){try{return C.effect(n)(1).value;}catch(e){return d;}}\n// m\u00e0u c\u1ee7a 1 kh\u1ed1i: tr\u1ed9n gi\u1eefa m\u00e0u th\u1eadt v\u00e0 m\u00e0u Hidden theo m\u1ee9c \u0111ang \u1ea9n h (1 = \u1ea9n h\u1eb3n)\nfunction pcol(run,kind){var a=PAL.effect(NAMES[run.c-1]+\" \"+kind)(\"Color\").value;if(run.h<=0.0005)return a;\n var b=PAL.effect(\"Hidden \"+kind)(\"Color\").value,h=run.h;return [a[0]+(b[0]-a[0])*h,a[1]+(b[1]-a[1])*h,a[2]+(b[2]-a[2])*h,1];}\nvar NAMES=[\"Empty\",\"Red\",\"Blue\",\"Green\",\"Yellow\",\"Cyan\",\"Purple\",\"Pink\",\"Orange\",\"Dark Green\",\"Magenta\",\"Brown\",\"Beige\",\"Turquoise\",\"Indigo\",\"Blue Gray\",\"Neon Green\",\"Hidden\"];\nvar HIDDEN=18, XL=-119.5, XR=119.5, TOP=-253.5, BC=253.5, RY=45, BASEW=239;\nfunction tc(p){return P.toComp(p);}\nfunction depth(A,w,h,th){var s=Math.abs(Math.sin(th)),c=Math.abs(Math.cos(th));\n if(s<1e-4)return A/w; if(c<1e-4)return A/h;\n var a=w*s,b=h*c,m=Math.min(a,b),M=Math.max(a,b),k=1/(s*c),Lm=m*k,tot=w*h; A=clamp(A,0,tot);\n var A1=k*m*m/2; if(A<=A1)return Math.sqrt(2*A/k); if(A<=A1+Lm*(M-m))return m+(A-A1)/Lm;\n return (a+b)-Math.sqrt(Math.max(0,2*(tot-A)/k));}\nfunction chord(y,Q){var xs=[],i,a,b;\n for(i=0;i<4;i++){a=Q[i];b=Q[(i+1)%4];\n  if((a[1]-y)*(b[1]-y)<=0&&Math.abs(b[1]-a[1])>1e-6)xs.push(a[0]+(b[0]-a[0])*(y-a[1])/(b[1]-a[1]));}\n if(xs.length<2){xs=[];var W=[[Q[0],Q[3]],[Q[1],Q[2]]];\n  for(i=0;i<2;i++){a=W[i][0];b=W[i][1];if(Math.abs(b[1]-a[1])>1e-6)xs.push(a[0]+(b[0]-a[0])*(y-a[1])/(b[1]-a[1]));}\n  if(xs.length<2)return [(Q[0][0]+Q[1][0])/2,0];}\n var mn=Math.min.apply(null,xs),mx=Math.max.apply(null,xs);return [(mn+mx)/2,mx-mn];}\nfunction liquid(){\n var t=[gv(\"Tier 1 (Bottom)\"),gv(\"Tier 2\"),gv(\"Tier 3\"),gv(\"Tier 4 (Top)\")],merge=gv(\"Merge Same Colors\"),runs=[],i;\n var f=[gv(\"Tier 1 Fill %\"),gv(\"Tier 2 Fill %\"),gv(\"Tier 3 Fill %\"),gv(\"Tier 4 Fill %\")];\n for(i=0;i<4;i++){var c=Math.round(t[i]),fi=clamp(f[i],0,100)/100;if(c<=1||fi<=0.001)continue;\n  var h=(c==HIDDEN)?1:(gs(\"Tier \"+(i+1)+\" Hidden\",0)?1-clamp(gs(\"Tier \"+(i+1)+\" Reveal %\",0),0,100)/100:0);\n  var r=runs.length?runs[runs.length-1]:null;\n  if(r&&merge&&r.c==c&&c!=HIDDEN&&h<0.001&&r.h<0.001)r.n+=fi;else runs.push({c:c,n:fi,h:h});}\n var tierH=gv(\"Tier Height\");\n var Q=[tc([XL,BC]),tc([XR,BC]),tc([XR,TOP]),tc([XL,TOP])];\n var w=length(Q[0],Q[1]),h=length(Q[0],Q[3]),sc=w/(XR-XL);\n var th=Math.atan2(Q[1][1]-Q[0][1],Q[1][0]-Q[0][0]);\n var low=Math.max(Q[0][1],Q[1][1],Q[2][1],Q[3][1]),cth=Math.abs(Math.cos(th)),Lfull=w/Math.max(cth,0.05);\n var y=[low],cum=0;\n for(i=0;i<runs.length;i++){cum+=w*runs[i].n*tierH*sc;y.push(low-depth(cum,w,h,th));}\n var cx=[],L=[],ry=[];\n for(i=0;i<y.length;i++){var ch=chord(y[i]-(i==0?0.01:0),Q);cx.push(ch[0]);L.push(ch[1]);ry.push(RY*sc*clamp(ch[1]/Lfull,0,1));}\n return {runs:runs,y:y,cx:cx,L:L,ry:ry,Q:Q,sc:sc,cth:cth,low:low,W:(w+h)*4,mx:(Q[0][0]+Q[2][0])/2};}\nvar L=liquid(),n=L.runs.length;\nfunction r2(v){return Math.round(v*100)/100;}\nfunction rd(A){var o=[];for(var j=0;j<A.length;j++)o.push([r2(A[j][0]),r2(A[j][1])]);return o;}\nvar KP=0.5523,S={n:n,body:[],path:[],icons:[],surf:null};\nfor(var k=1;k<=n;k++){\n var u=L.runs[k-1];S.body.push(pcol(u,\"body\"));\n var yt=L.y[k],yb=(k==1)?L.low+400:L.y[k-1],x0=L.mx-L.W/2,x1=L.mx+L.W/2;\n var PP=[[x0,yt]],II=[[0,0]],OO=[[0,0]];\n var rx=L.L[k]/2,ry=L.ry[k],c=L.cx[k];\n if(rx>0.5&&ry>0.1){PP.push([c-rx,yt],[c,yt-ry],[c+rx,yt]);II.push([0,0],[-KP*rx,0],[0,-KP*ry]);OO.push([0,-KP*ry],[KP*rx,0],[0,0]);}\n PP.push([x1,yt],[x1,yb]);II.push([0,0],[0,0]);OO.push([0,0],[0,0]);\n if(k>1){var rb=L.L[k-1]/2,qb=L.ry[k-1],cb=L.cx[k-1];\n  if(rb>0.5&&qb>0.1){PP.push([cb+rb,yb],[cb,yb+qb],[cb-rb,yb]);II.push([0,0],[KP*rb,0],[0,KP*qb]);OO.push([0,KP*qb],[-KP*rb,0],[0,0]);}}\n PP.push([x0,yb]);II.push([0,0]);OO.push([0,0]);\n S.path.push({p:rd(PP),i:rd(II),o:rd(OO)});\n var op=Math.max(u.c==HIDDEN?1:0,u.h)*clamp(u.n,0,1)*100,ic=null;\n if(op>0.01){var yy=(L.y[k-1]+L.y[k])/2+42*L.cth*L.sc,ch=chord(yy,L.Q);ic=[r2(ch[0]),r2(yy),r2(op)];}\n S.icons.push(ic);\n}\nif(n){var tr=L.runs[n-1],tc=(tr.h<0.001)?tr.c:0;\n S.surf={x:r2(L.cx[n]),y:r2(L.y[n]),sx:r2(L.L[n]/BASEW*100),sy:r2(L.ry[n]/RY*100),kind:(tc==5?1:(tc==13?2:0)),col:pcol(tr,\"surface\"),top:[r2(L.cx[n]),r2(L.y[n]),r2(L.L[n]),r2(L.ry[n])]};}\nJSON.stringify(S);\n";      // tính nước 1 lần / frame / bình, xuất JSON vào text layer _SOLVER
+    var SOLVER_NAME = "_SOLVER";
+    // các expression khác chỉ đọc kết quả (rẻ)
+    var READ = 'var S=JSON.parse((function(){var t=thisComp.layer("_SOLVER").text.sourceText;' +
+               'if(typeof t==="string")return t; var v=t.value; return (typeof v==="string")?v:String(t);})());';
 
     var NAMES = ["Empty", "Red", "Blue", "Green", "Yellow", "Cyan", "Purple", "Pink", "Orange", "Dark Green",
                  "Magenta", "Brown", "Beige", "Turquoise", "Indigo", "Blue Gray", "Neon Green", "Hidden"];
@@ -109,13 +114,16 @@
             tdp(fx, 6).expression = CR + 'time*v("Wave Speed")*360;';
             var mk = wv.property("ADBE Mask Parade").addProperty("ADBE Mask Atom");
             mk.name = "Top surface band";
-            mk.property("ADBE Mask Shape").expression = E([
-                'var Z=[[0,0],[0,0],[0,0],[0,0]], r=createPath([[0,0],[1,0],[1,1],[0,1]],Z,Z,true);',
-                'if(n&&gv("Wave Env")>0.0005){var hw=L.L[n]/2+12, a=L.y[n]-L.ry[n]-15, b=L.y[n]+L.ry[n]+gv("Wave Depth"), x0=L.cx[n]-hw, x1=L.cx[n]+hw;',
-                ' r=createPath([[x0,a],[x1,a],[x1,b],[x0,b]],Z,Z,true);}',
-                'r;'].join("\n"));
             mk.property("ADBE Mask Feather").expression = 'var f=thisComp.layer("CTRL").effect("Wave Feather")(1).value; [f,f];';
         }
+        try {
+            var mk2 = wv.property("ADBE Mask Parade").property(1);
+            mk2.property("ADBE Mask Shape").expression = READ + "\n" + [
+                'var C=thisComp.layer("CTRL"), Z=[[0,0],[0,0],[0,0],[0,0]], r=createPath([[0,0],[1,0],[1,1],[0,1]],Z,Z,true);',
+                'if(S.surf&&C.effect("Wave Env")(1).value>0.0005){var t=S.surf.top, hw=t[2]/2+12, a=t[1]-t[3]-15, b=t[1]+t[3]+C.effect("Wave Depth")(1).value;',
+                ' r=createPath([[t[0]-hw,a],[t[0]+hw,a],[t[0]+hw,b],[t[0]-hw,b]],Z,Z,true);}',
+                'r;'].join("\n");
+        } catch (eM) {}
         // đặt ngay trên cặp (matte + layer nước) cao nhất, dưới icon và thủy tinh phía trước
         var top = 0;
         for (i = 1; i <= rig.numLayers; i++) {
@@ -163,50 +171,64 @@
         }
         return P;
     }
-    // Gắn (hoặc cập nhật) toàn bộ expression của rig theo logic mới nhất
+    // Gắn (hoặc cập nhật) toàn bộ expression của rig theo logic mới nhất (dùng _SOLVER)
     function applyRig(rig, root, missing) {
         var P = findRigParts(rig, root), k;
+        // text layer giải toán: 1 lần / frame / bình
+        var sv = layerByName(rig, SOLVER_NAME);
+        if (!sv) {
+            sv = rig.layers.addText("{}"); sv.name = SOLVER_NAME;
+            sv.moveToEnd();
+        }
+        sv.enabled = false; sv.shy = true; try { sv.guideLayer = true; } catch (eG) {}
+        sv.property("ADBE Text Properties").property("ADBE Text Document").expression = SOLVER;
+
         if (P.piv) P.piv.transform.rotation.expression = 'thisComp.layer("CTRL").effect("Tilt")(1)';
         rigCap(P.cap);
-        if (P.liq) for (k = 1; k <= 4; k++) {
-            var R = vecs(P.liq.property("ADBE Root Vectors Group").property("Run " + k));
-            var K = 'var k=' + k + ';\n';
-            R.property("Top").property("ADBE Vector Ellipse Size").expression = E(K + 'var r=[0,0]; if(k<=n) r=[L.L[k],2*L.ry[k]]; r;');
-            R.property("Top").property("ADBE Vector Ellipse Position").expression = E(K + 'var r=[0,0]; if(k<=n) r=[L.cx[k],L.y[k]]; r;');
-            R.property("Bottom").property("ADBE Vector Ellipse Size").expression = E(K + 'var r=[0,0]; if(k<=n&&k>1) r=[L.L[k-1],2*L.ry[k-1]]; r;');
-            R.property("Bottom").property("ADBE Vector Ellipse Position").expression = E(K + 'var r=[0,0]; if(k<=n&&k>1) r=[L.cx[k-1],L.y[k-1]]; r;');
-            R.property("Band").property("ADBE Vector Rect Size").expression = E(K + 'var r=[0,0]; if(k<=n){var b=(k==1)?L.low+400:L.y[k-1]; r=[L.W,Math.max(0,b-L.y[k])];} r;');
-            R.property("Band").property("ADBE Vector Rect Position").expression = E(K + 'var r=[0,0]; if(k<=n){var b=(k==1)?L.low+400:L.y[k-1]; r=[L.mx,(b+L.y[k])/2];} r;');
-            R.property("Add").property("ADBE Vector Merge Type").setValue(2);
-            R.property("Fill").property("ADBE Vector Fill Color").expression = E(K + 'var r=[0,0,0,1]; if(k<=n) r=pcol(L.runs[k-1],"body"); r;');
+        if (P.liq) {
+            // dựng lại LIQUID: mỗi khối màu = 1 Path + 1 Fill (thay cho 2 elip + chữ nhật + merge)
+            var RV = P.liq.property("ADBE Root Vectors Group");
+            for (k = RV.numProperties; k >= 1; k--) RV.property(k).remove();
+            for (k = 4; k >= 1; k--) {
+                var gi = RV.addProperty("ADBE Vector Group").propertyIndex;
+                RV = P.liq.property("ADBE Root Vectors Group");
+                RV.property(gi).name = "Run " + k;
+                vecs(RV.property(gi)).addProperty("ADBE Vector Shape - Group");
+                RV = P.liq.property("ADBE Root Vectors Group");
+                vecs(RV.property(gi)).addProperty("ADBE Vector Graphic - Fill");
+                RV = P.liq.property("ADBE Root Vectors Group");
+            }
+            for (k = 1; k <= 4; k++) {
+                var V = vecs(P.liq.property("ADBE Root Vectors Group").property("Run " + k));
+                V.property("ADBE Vector Shape - Group").property("ADBE Vector Shape").expression = READ + '\nvar d=S.path[' + (k - 1) + '];' +
+                    '\nd?createPath(d.p,d.i,d.o,true):createPath([[-9999,-9999],[-9998,-9999],[-9999,-9998]],[],[],true);';
+                V.property("ADBE Vector Graphic - Fill").property("ADBE Vector Fill Color").expression = READ + '\nvar c=S.body[' + (k - 1) + ']; c?c:[0,0,0,1];';
+            }
         }
-        // mặt nước trên cùng: màu riêng vàng/sữa chỉ dùng khi khối trên cùng đã lộ màu hẳn
-        var TOPC = 'var tr=n?L.runs[n-1]:null, tcI=(tr&&tr.h<0.001)?tr.c:0;\n';
-        function rigSurface(ly, cond, colorize) {
+        function rigSurface(ly, kind, colorize) {
             if (!ly) return;
-            ly.transform.position.expression = E('var r=value; if(n) r=[L.cx[n],L.y[n]]; r;');
-            ly.transform.scale.expression = E('var r=[100,100]; if(n) r=[L.L[n]/BASEW*100, L.ry[n]/RY*100]; r;');
+            ly.transform.position.expression = READ + '\nS.surf?[S.surf.x,S.surf.y]:value;';
+            ly.transform.scale.expression = READ + '\nS.surf?[S.surf.sx,S.surf.sy]:value;';
             ly.transform.rotation.setValue(0);
-            ly.transform.opacity.expression = E(TOPC + '(' + cond + ')?100:0;');
+            ly.transform.opacity.expression = READ + '\n(S.surf&&S.surf.kind==' + kind + ')?100:0;';
             if (!colorize) return;
-            var COL = E(TOPC + 'var r=[1,1,1,1]; if(n) r=pcol(tr,"surface"); r;');
+            var COL = READ + '\nS.surf?S.surf.col:value;';
             var cp = readOverlay(ly), done = false;
             if (cp) { try { cp.expression = COL; done = true; } catch (eX) {} }
             if (!done) {
                 var ti = parade(ly).property("ADBE Tint") || parade(ly).addProperty("ADBE Tint");
                 ti.property(1).setValue([0, 0, 0, 1]);
-                ti.property(2).expression = COL;
+                ti.property(2).expression = READ + '\nS.surf?S.surf.col:[1,1,1,1];';
                 if (missing) missing.push("SURFACE: không thấy Color Overlay -> dùng Tint (nên import với 'Editable Layer Styles')");
             }
         }
-        rigSurface(P.surf, 'n&&tcI!=5&&tcI!=13', true);
-        rigSurface(P.surfY, 'n&&tcI==5', false);
-        rigSurface(P.surfM, 'n&&tcI==13', false);
-        // icon "?": hiện theo mức còn ẩn của khối, mờ dần khi lộ màu
+        rigSurface(P.surf, 0, true);    // mặt thường
+        rigSurface(P.surfY, 1, false);  // vàng
+        rigSurface(P.surfM, 2, false);  // sữa / beige
         for (k = 0; k < P.icons.length && k < 4; k++) {
-            var ic = P.icons[k], K2 = 'var k=' + (k + 1) + ';\n';
-            ic.transform.position.expression = E(K2 + 'var r=value; if(k<=n){var yy=(L.y[k-1]+L.y[k])/2+42*L.cth*L.sc; var ch=chord(yy,L.Q); r=[ch[0],yy];} r;');
-            ic.transform.opacity.expression = E(K2 + 'var r=0; if(k<=n){var u=L.runs[k-1]; r=Math.max(u.c==HIDDEN?1:0,u.h)*clamp(u.n,0,1)*100;} r;');
+            var ic = P.icons[k];
+            ic.transform.position.expression = READ + '\nvar d=S.icons[' + k + ']; d?[d[0],d[1]]:value;';
+            ic.transform.opacity.expression = READ + '\nvar d=S.icons[' + k + ']; d?d[2]:0;';
             ic.transform.rotation.setValue(0);
         }
     }
@@ -628,7 +650,7 @@
             var rig = out[i].source, done = false;
             for (var q = 0; q < seen.length; q++) if (seen[q] === rig) done = true;
             if (done) continue; seen.push(rig);
-            if (!out[i].property("ADBE Layer Overrides").property(HIDS[0])) {
+            if (!quiet && (!out[i].property("ADBE Layer Overrides").property(HIDS[0]) || !layerByName(rig, SOLVER_NAME))) {
                 app.beginUndoGroup("Water Sort: Upgrade rig");
                 try { ensureCtrl(rig); applyRig(rig, findRoot(), null); addWave(rig); } catch (eU) {}
                 app.endUndoGroup();
@@ -920,180 +942,215 @@
     // UI
     // ======================================================================
     function buildUI(thisObj) {
-        var w = (thisObj instanceof Panel) ? thisObj : new Window("palette", "Water Sort Panel", undefined, {resizeable: true});
-        w.orientation = "column"; w.alignChildren = ["fill", "top"]; w.spacing = 6; w.margins = 8;
+        var w = (thisObj instanceof Panel) ? thisObj : new Window("palette", "WaterSort", undefined, {resizeable: true});
+        w.orientation = "column"; w.alignChildren = ["fill", "top"]; w.spacing = 4; w.margins = 6;
         $.global.__wsHostPanel = w;
 
-        // --- Cập nhật phiên bản ---
-        var pU = w.add("panel", undefined, "WaterSort Panel  v" + WS_VERSION); pU.alignChildren = ["fill", "top"];
-        var gU1 = pU.add("group");
-        gU1.add("statictext", undefined, "Nguồn");
-        var eUS = gU1.add("edittext", undefined, getSetting("updateSource", WS_DEFAULT_SOURCE)); eUS.preferredSize.width = 230;
-        eUS.helpTip = "Đường dẫn tới file WaterSort_Panel.jsx mới nhất (thư mục chung / Google Drive đồng bộ) hoặc link tải trực tiếp http(s)";
-        var bUB = gU1.add("button", undefined, "...");  bUB.preferredSize.width = 28;
-        var bUD = gU1.add("button", undefined, "Mặc định"); bUD.helpTip = "Dùng link cập nhật online mặc định";
-        var gU2 = pU.add("group");
-        var bUC = gU2.add("button", undefined, "Kiểm tra cập nhật");
-        var cbUA = gU2.add("checkbox", undefined, "Tự kiểm tra khi mở panel"); cbUA.value = getSetting("autoCheck", "1") === "1";
-        eUS.onChange = function () { setSetting("updateSource", eUS.text); };
-        bUB.onClick = function () { var f = File.openDialog("Chọn file WaterSort_Panel.jsx bản mới nhất", "*.jsx"); if (f) { eUS.text = f.fsName; setSetting("updateSource", f.fsName); } };
-        bUD.onClick = function () { eUS.text = WS_DEFAULT_SOURCE; setSetting("updateSource", WS_DEFAULT_SOURCE); };
-        bUC.onClick = function () { setSetting("updateSource", eUS.text); checkUpdate(false); };
-        cbUA.onClick = function () { setSetting("autoCheck", cbUA.value ? "1" : "0"); };
-
-        // --- Setup ---
-        var pS = w.add("panel", undefined, "1. Tạo rig từ PSD"); pS.alignChildren = ["fill", "top"];
-        var gS = pS.add("group");
-        gS.add("statictext", undefined, "Cột"); var eC = gS.add("edittext", undefined, "9"); eC.characters = 3;
-        gS.add("statictext", undefined, "Hàng"); var eR = gS.add("edittext", undefined, "7"); eR.characters = 3;
-        var cbR = gS.add("checkbox", undefined, "Random màu"); cbR.value = true;
-        var gS2 = pS.add("group");
-        gS2.add("statictext", undefined, "Cách ngang");
-        var eGX = gS2.add("edittext", undefined, ""); eGX.characters = 4; eGX.helpTip = "px, tâm bình tới tâm bình. Để trống = tự động";
-        gS2.add("statictext", undefined, "Cách dọc");
-        var eGY = gS2.add("edittext", undefined, ""); eGY.characters = 4; eGY.helpTip = "px, tâm bình tới tâm bình. Để trống = tự động";
-        gS2.add("statictext", undefined, "px (trống = tự động)");
-        var bBuild = pS.add("button", undefined, "Tạo lưới bình (mở comp chính có layer bootle_1)");
-        var bRelay = pS.add("button", undefined, "Dàn lại các bình đang chọn theo Cột + Cách ngang/dọc");
-        var bFix = pS.add("button", undefined, "Sửa rig đã tạo (mặt nước lệch + gỡ lưới khỏi position)");
-
-        // --- Bottle ---
-        var pB = w.add("panel", undefined, "2. Bình đang chọn"); pB.alignChildren = ["fill", "top"];
-        var gTop = pB.add("group");
-        var bRead = gTop.add("button", undefined, "Đọc từ bình");
-        var bDiag = gTop.add("button", undefined, "Kiểm tra & sửa");
-        var cbLive = gTop.add("checkbox", undefined, "Tự đọc bình"); cbLive.helpTip = "Tự đọc lại bình đang chọn mỗi ~0.7 giây. Tắt khi render hoặc nếu AE chậm.";
-        var cbAuto = gTop.add("checkbox", undefined, "Auto-key"); cbAuto.helpTip = "Bật: mọi thay đổi đều tạo keyframe tại vị trí playhead";
-
-        // Mỗi tầng: màu + Fill % (0 = ẩn, 100 = đầy). Tầng 4 hiển thị ở trên cùng.
-        var pCol = pB.add("panel", undefined, "Tầng: màu  |  Fill % (0 = ẩn)"); pCol.alignChildren = ["fill", "top"];
-        var dd = [], sF = [], eF = [], bKF = [], cH = [];
-        for (var t = 3; t >= 0; t--) {
-            var g = pCol.add("group"); g.spacing = 4;
-            var LBL = ["T1 (đáy)", "T2", "T3", "T4 (trên)"];
-            var lb = g.add("statictext", undefined, LBL[t]);
-            lb.preferredSize.width = 58;
-            dd[t] = g.add("dropdownlist", undefined, PICK); dd[t].selection = 0; dd[t].preferredSize.width = 100;
-            sF[t] = g.add("slider", undefined, 100, 0, 100); sF[t].preferredSize.width = 80;
-            eF[t] = g.add("edittext", undefined, "100"); eF[t].characters = 3;
-            cH[t] = g.add("checkbox", undefined, "Che"); cH[t].helpTip = "Màn che: tầng hiện dấu ?, màu đang chọn bên trái là màu thật. Tầng trên đổ hết (Empty / Fill 0) thì màn che tự mở.";
-            bKF[t] = g.add("button", undefined, "◆"); bKF[t].preferredSize.width = 26; bKF[t].helpTip = "Key màu + fill tầng này";
-            (function (ti) {
-                dd[ti].onChange = function () {
-                    if (!dd[ti].selection) return;
-                    var ci = dd[ti].selection.index + 1;
-                    applyOverride(TIERS[ti], ci, cbAuto.value, true, "Color " + (ti + 1));
-                    if (ci > 1) {   // tầng đang Fill 0 (ẩn) và chưa có key -> cho đầy 100 để thấy màu
-                        var b = getBottles(true);
-                        app.beginUndoGroup("Water Sort: Fill");
-                        for (var q = 0; q < b.list.length; q++) {
-                            var fp = b.list[q].property("ADBE Layer Overrides").property(FILLS[ti]);
-                            if (fp.numKeys === 0 && fp.value < 0.5) fp.setValue(100);
-                        }
-                        app.endUndoGroup();
-                        sF[ti].value = 100; eF[ti].text = "100";
-                    }
-                    autoReveal();
-                };
-                sF[ti].onChanging = function () { eF[ti].text = Math.round(sF[ti].value); };
-                sF[ti].onChange = function () { applyOverride(FILLS[ti], sF[ti].value, cbAuto.value, false, "Fill " + (ti + 1)); autoReveal(); };
-                eF[ti].onChange = function () { var v = parseFloat(eF[ti].text); if (isNaN(v)) return; v = Math.max(0, Math.min(100, v)); sF[ti].value = v; applyOverride(FILLS[ti], v, cbAuto.value, false, "Fill " + (ti + 1)); autoReveal(); };
-                cH[ti].onClick = function () {
-                    applyOverride(HIDS[ti], cH[ti].value ? 1 : 0, cbAuto.value, true, "Hidden " + (ti + 1));
-                    var b = getBottles(true);
-                    app.beginUndoGroup("Water Sort: Hidden");
-                    for (var q = 0; q < b.list.length; q++) {   // bật ẩn -> Reveal về 0 (nếu chưa có key)
-                        var rp = b.list[q].property("ADBE Layer Overrides").property(REVS[ti]);
-                        if (rp && rp.numKeys === 0) rp.setValue(cH[ti].value ? 0 : 100);
-                    }
-                    app.endUndoGroup();
-                    autoReveal(b);
-                };
-                bKF[ti].onClick = function () {
-                    if (dd[ti].selection) applyOverride(TIERS[ti], dd[ti].selection.index + 1, true, true, "Key Color");
-                    applyOverride(FILLS[ti], parseFloat(eF[ti].text) || 0, true, false, "Key Fill");
-                };
-            })(t);
+        // ---- helpers UI ----
+        function tip(parent, text) {   // nút "?" nhỏ: rê chuột xem chú thích, bấm để đọc đầy đủ
+            var b = parent.add("button", undefined, "?"); b.preferredSize = [22, 20]; b.helpTip = text;
+            b.onClick = function () { alert(text); };
+            return b;
         }
+        function head(parent, title, help) {
+            var g = parent.add("group"); g.alignment = ["fill", "top"];
+            var t = g.add("statictext", undefined, title); t.alignment = ["fill", "center"];
+            try { t.graphics.font = ScriptUI.newFont(t.graphics.font.name, "BOLD", t.graphics.font.size); } catch (e) {}
+            tip(g, help).alignment = ["right", "center"];
+            return g;
+        }
+        function box(parent) { var p = parent.add("panel"); p.alignChildren = ["fill", "top"]; p.margins = [6, 6, 6, 6]; p.spacing = 3; return p; }
+        function row(parent) { var g = parent.add("group"); g.spacing = 4; g.alignChildren = ["left", "center"]; return g; }
+        function num(s) { var v = parseFloat(s); return isNaN(v) ? NaN : v; }
 
-        // Đổ vào / đổ ra
-        var pPour = pB.add("panel", undefined, "Đổ nước (tạo keyframe từ playhead)"); pPour.alignChildren = ["fill", "top"];
-        var gP1 = pPour.add("group");
-        gP1.add("statictext", undefined, "Thời gian");
-        var eDur = gP1.add("edittext", undefined, "20"); eDur.characters = 4;
-        gP1.add("statictext", undefined, "frame");
-        var cbRun = gP1.add("checkbox", undefined, "Đổ ra cả khối cùng màu"); cbRun.value = true;
-        var gP2 = pPour.add("group");
-        gP2.add("statictext", undefined, "Màu đổ vào");
-        var ddPour = gP2.add("dropdownlist", undefined, PICK.slice(1)); ddPour.selection = 0; ddPour.preferredSize.width = 100;
-        var bIn = gP2.add("button", undefined, "▲ Đổ vào");
-        var bOut = gP2.add("button", undefined, "▼ Đổ ra");
+        // ---- thanh trên cùng ----
+        var top = row(w);
+        var bRead = top.add("button", undefined, "Đọc"); bRead.helpTip = "Đọc lại giá trị bình đang chọn";
+        var bDiag = top.add("button", undefined, "Kiểm tra"); bDiag.helpTip = "Kiểm tra & sửa lỗi bình đang chọn";
+        var cbAuto = top.add("checkbox", undefined, "Auto-key");
+        var cbLive = top.add("checkbox", undefined, "Tự đọc");
+        tip(top, "Đọc: lấy giá trị của bình đang chọn lên panel (panel cũng tự đọc khi rê chuột vào).\nKiểm tra: báo trạng thái 4 tầng, bật lại expression lỗi, gắn lại matte.\nAuto-key: mọi thay đổi đều tạo keyframe tại playhead.\nTự đọc: đọc lại bình mỗi 0.7 giây (tắt khi render / máy chậm).\nChọn nhiều bình: thay đổi áp dụng cho tất cả.");
 
-        var pRv = pB.add("panel", undefined, "Màn che (?) tự mở khi tầng trên đổ hết"); pRv.alignChildren = ["fill", "top"];
-        var gR1 = pRv.add("group");
-        var cbRv = gR1.add("checkbox", undefined, "Tự động"); cbRv.value = true;
-        cbRv.helpTip = "Mỗi lần chỉnh Fill / màu / màn che trên panel, tự tạo lại key mở màn che theo timeline";
-        gR1.add("statictext", undefined, "Trễ");
-        var eRD = gR1.add("edittext", undefined, "4"); eRD.characters = 3;
-        gR1.add("statictext", undefined, "Lộ trong");
-        var eRT = gR1.add("edittext", undefined, "18"); eRT.characters = 3;
-        gR1.add("statictext", undefined, "frame");
-        var gR2 = pRv.add("group");
-        var bBake = gR2.add("button", undefined, "Tạo key lộ màu theo timeline");
-        var bRvNow = gR2.add("button", undefined, "Lộ ngay (từ playhead)");
+        var tp = w.add("tabbedpanel"); tp.alignChildren = ["fill", "top"]; tp.margins = [4, 6, 4, 4];
+        var T1 = tp.add("tab", undefined, "Bình"), T2 = tp.add("tab", undefined, "Hiệu ứng"), T3 = tp.add("tab", undefined, "Tạo / Cập nhật");
+        T1.alignChildren = T2.alignChildren = T3.alignChildren = ["fill", "top"]; T1.spacing = T2.spacing = T3.spacing = 4;
 
-        // Xoay
-        var pRot = pB.add("panel", undefined, "Rotation (nghiêng bình, độ)"); pRot.orientation = "row";
-        var sRot = pRot.add("slider", undefined, 0, -180, 180); sRot.preferredSize.width = 140;
-        var eRot = pRot.add("edittext", undefined, "0"); eRot.characters = 4;
-        var bKeyRot = pRot.add("button", undefined, "◆"); bKeyRot.preferredSize.width = 28;
+        // ================= TAB 1: Bình =================
+        var pT = box(T1);
+        head(pT, "Tầng màu", "Mỗi hàng là 1 tầng (T4 trên cùng, T1 đáy).\n- Màu: màu thật của tầng (Empty = trống).\n- Thanh + số: Fill % (0 = ẩn, 100 = đầy). Chọn màu cho tầng Fill 0 thì tự lên 100.\n- Che: màn che dấu ?, tự mở khi các tầng trên đổ hết.\n- ◆: key màu + fill tầng đó.\nTầng trống/Fill 0 bị bỏ, nước tầng trên rơi xuống.");
+        var dd = [], sF = [], eF = [], bKF = [], cH = [], LBL = ["T1", "T2", "T3", "T4"];
+        for (var t = 3; t >= 0; t--) {
+            var g = row(pT);
+            g.add("statictext", undefined, LBL[t]).preferredSize.width = 20;
+            dd[t] = g.add("dropdownlist", undefined, PICK); dd[t].selection = 0; dd[t].preferredSize.width = 92;
+            sF[t] = g.add("slider", undefined, 100, 0, 100); sF[t].preferredSize.width = 70;
+            eF[t] = g.add("edittext", undefined, "100"); eF[t].characters = 3;
+            cH[t] = g.add("checkbox", undefined, "Che");
+            bKF[t] = g.add("button", undefined, "◆"); bKF[t].preferredSize = [24, 20];
+        }
+        var bKeyAll = pT.add("button", undefined, "◆ Key tất cả (màu, fill, nghiêng, nắp)");
 
-        var pCap = pB.add("panel", undefined, "Nắp (chỉ hiện khi cả bình 1 màu và đầy)"); pCap.alignChildren = ["fill", "top"];
-        var gC1 = pCap.add("group");
-        var sCap = gC1.add("slider", undefined, 0, 0, 100); sCap.preferredSize.width = 140;
+        var pP = box(T1);
+        head(pP, "Đổ nước", "Tạo keyframe từ playhead, kéo dài 'Thời gian' frame.\n▲ Đổ vào: tầng trống thấp nhất nhận màu chọn, Fill 0 → 100.\n▼ Đổ ra: tầng trên cùng (hoặc cả khối cùng màu) Fill → 0.\nSau khi đổ, màn che tự mở nếu có (xem tab Hiệu ứng).");
+        var gP1 = row(pP);
+        var ddPour = gP1.add("dropdownlist", undefined, PICK.slice(1)); ddPour.selection = 0; ddPour.preferredSize.width = 92;
+        var bIn = gP1.add("button", undefined, "▲ Đổ vào");
+        var bOut = gP1.add("button", undefined, "▼ Đổ ra");
+        var gP2 = row(pP);
+        gP2.add("statictext", undefined, "Thời gian");
+        var eDur = gP2.add("edittext", undefined, "20"); eDur.characters = 3;
+        gP2.add("statictext", undefined, "f");
+        var cbRun = gP2.add("checkbox", undefined, "Ra cả khối cùng màu"); cbRun.value = true;
+
+        // ================= TAB 2: Hiệu ứng =================
+        var pR = box(T2);
+        head(pR, "Nghiêng (độ)", "Nghiêng bình. Mặt nước luôn nằm ngang, giữ đúng lượng nước.\nGhi vào 'Tilt' của bình (không dùng Rotation gốc của layer).");
+        var gR = row(pR);
+        var sRot = gR.add("slider", undefined, 0, -180, 180); sRot.preferredSize.width = 150;
+        var eRot = gR.add("edittext", undefined, "0"); eRot.characters = 4;
+        var bKeyRot = gR.add("button", undefined, "◆"); bKeyRot.preferredSize = [24, 20];
+
+        var pC = box(T2);
+        head(pC, "Nắp", "Nắp chỉ hiện khi cả 4 tầng cùng 1 màu, đầy và không còn màn che.\nCap %: 0 = ẩn, 100 = đóng (rơi xuống cổ bình).\nĐóng/Mở: tạo key từ playhead theo 'Thời gian' ở tab Bình.");
+        var gC1 = row(pC);
+        var sCap = gC1.add("slider", undefined, 0, 0, 100); sCap.preferredSize.width = 150;
         var eCap = gC1.add("edittext", undefined, "0"); eCap.characters = 4;
-        var bKeyCap = gC1.add("button", undefined, "◆"); bKeyCap.preferredSize.width = 28;
-        var gC2 = pCap.add("group");
-        var bCapOn = gC2.add("button", undefined, "Đóng nắp (0 → 100)");
-        var bCapOff = gC2.add("button", undefined, "Mở nắp (100 → 0)");
-        gC2.add("statictext", undefined, "dùng Thời gian ở mục Đổ nước");
+        var bKeyCap = gC1.add("button", undefined, "◆"); bKeyCap.preferredSize = [24, 20];
+        var gC2 = row(pC);
+        var bCapOn = gC2.add("button", undefined, "Đóng nắp");
+        var bCapOff = gC2.add("button", undefined, "Mở nắp");
 
-        var pW = pB.add("panel", undefined, "Gợn sóng mặt nước (Turbulent Displace)"); pW.alignChildren = ["fill", "top"];
-        var gW1 = pW.add("group");
-        var cbWA = gW1.add("checkbox", undefined, "Tự động khi đổ vào/ra"); cbWA.value = true;
-        var gW2 = pW.add("group");
-        gW2.add("statictext", undefined, "Thủ công %");
-        var sWM = gW2.add("slider", undefined, 0, 0, 100); sWM.preferredSize.width = 110;
-        var eWM = gW2.add("edittext", undefined, "0"); eWM.characters = 4;
-        var bKWM = gW2.add("button", undefined, "◆"); bKWM.preferredSize.width = 28;
-        var WF = [["Wave Amount", "Biên độ", "25"], ["Wave Size", "Kích thước", "40"], ["Wave Complexity", "Độ phức tạp", "2"],
-                  ["Wave Speed", "Tốc độ (vòng/s)", "1.5"], ["Wave Ramp In (s)", "Lên dần (giây)", "0.3"], ["Wave Ramp Out (s)", "Tắt dần (giây)", "0.8"]];
+        var pV = box(T2);
+        head(pV, "Màn che (?)", "Tầng có tích 'Che' hiện dấu ?. Khi các tầng trên đổ hết (Empty / Fill 0) màn che mở dần ra màu thật.\nTrễ / Lộ: số frame chờ và thời gian mở.\nTự động: mỗi lần chỉnh trên panel thì tính lại key mở (ghi đè key chỉnh tay - tắt nếu muốn kéo key Tier k Reveal %).\nTạo key: dùng khi bạn tự key Fill ngoài panel.\nLộ ngay: mở tầng che trên cùng tại playhead.");
+        var gV1 = row(pV);
+        var cbRv = gV1.add("checkbox", undefined, "Tự động"); cbRv.value = true;
+        gV1.add("statictext", undefined, "Trễ"); var eRD = gV1.add("edittext", undefined, "4"); eRD.characters = 3;
+        gV1.add("statictext", undefined, "Lộ"); var eRT = gV1.add("edittext", undefined, "18"); eRT.characters = 3;
+        gV1.add("statictext", undefined, "f");
+        var gV2 = row(pV);
+        var bBake = gV2.add("button", undefined, "Tạo key theo timeline");
+        var bRvNow = gV2.add("button", undefined, "Lộ ngay");
+
+        var pW = box(T2);
+        head(pW, "Gợn sóng mặt nước", "Turbulent Displace ở dải mặt nước trên cùng.\nTự động: sóng khi Fill đang thay đổi (đổ vào/ra), lên dần / tắt dần theo giây.\nThủ công %: sóng khi không đổ (key được).\nCác ô số áp dụng ngay cho bình đang chọn.");
+        var gW1 = row(pW);
+        var cbWA = gW1.add("checkbox", undefined, "Tự động");  cbWA.value = true;
+        gW1.add("statictext", undefined, "Thủ công");
+        var sWM = gW1.add("slider", undefined, 0, 0, 100); sWM.preferredSize.width = 70;
+        var eWM = gW1.add("edittext", undefined, "0"); eWM.characters = 3;
+        var bKWM = gW1.add("button", undefined, "◆"); bKWM.preferredSize = [24, 20];
+        var WF = [["Wave Amount", "Biên độ", "25"], ["Wave Size", "Cỡ", "40"], ["Wave Complexity", "Phức tạp", "2"],
+                  ["Wave Speed", "Tốc độ", "1.5"], ["Wave Ramp In (s)", "Lên (s)", "0.3"], ["Wave Ramp Out (s)", "Tắt (s)", "0.8"]];
         var eW = [];
-        for (var wi = 0; wi < WF.length; wi += 2) {
-            var gw = pW.add("group");
-            for (var wj = wi; wj < wi + 2; wj++) {
-                var lw = gw.add("statictext", undefined, WF[wj][1]); lw.preferredSize.width = 92;
-                eW[wj] = gw.add("edittext", undefined, WF[wj][2]); eW[wj].characters = 4;
-                (function (k2) {
-                    eW[k2].onChange = function () { var v = parseFloat(eW[k2].text); if (isNaN(v)) return; applyOverride(WF[k2][0], v, cbAuto.value, false, WF[k2][0]); };
-                })(wj);
+        for (var wi = 0; wi < WF.length; wi += 3) {
+            var gw = row(pW);
+            for (var wj = wi; wj < wi + 3; wj++) {
+                gw.add("statictext", undefined, WF[wj][1]).preferredSize.width = 50;
+                eW[wj] = gw.add("edittext", undefined, WF[wj][2]); eW[wj].characters = 3;
             }
         }
         var bKW = pW.add("button", undefined, "◆ Key thông số sóng");
 
-        var bKeyAll = pB.add("button", undefined, "◆ Key tất cả (màu, fill, rotation, nắp)");
-        var info = pB.add("statictext", undefined, "Chọn bình trong timeline - panel tự cập nhật.", {multiline: true});
-        info.preferredSize.height = 46;
+        // ================= TAB 3: Tạo / Cập nhật =================
+        var pS = box(T3);
+        head(pS, "Tạo lưới bình", "Mở comp chính có layer bootle_1 rồi bấm Tạo: bình đầu tiên đúng vị trí + scale của bootle_1, các bình còn lại dàn đều.\nCách ngang/dọc: px tâm tới tâm (trống = tự động).\nDàn lại: xếp các bình đang chọn theo Cột + Cách (bình có key position thì dời cả bộ key).");
+        var gS1 = row(pS);
+        gS1.add("statictext", undefined, "Cột"); var eC = gS1.add("edittext", undefined, "9"); eC.characters = 3;
+        gS1.add("statictext", undefined, "Hàng"); var eR = gS1.add("edittext", undefined, "7"); eR.characters = 3;
+        var cbR = gS1.add("checkbox", undefined, "Random màu"); cbR.value = true;
+        var gS2 = row(pS);
+        gS2.add("statictext", undefined, "Cách ngang"); var eGX = gS2.add("edittext", undefined, ""); eGX.characters = 4;
+        gS2.add("statictext", undefined, "dọc"); var eGY = gS2.add("edittext", undefined, ""); eGY.characters = 4;
+        var gS3 = row(pS);
+        var bBuild = gS3.add("button", undefined, "Tạo lưới");
+        var bRelay = gS3.add("button", undefined, "Dàn lại bình chọn");
+
+        var pF = box(T3);
+        head(pF, "Sửa rig", "Cập nhật mọi BOTTLE_RIG trong project lên logic mới nhất (giữ position, keyframe):\nmặt nước, màn che, nắp, sóng, khoảng trống cho nắp, anchor sau crash, gỡ lưới tự động cũ.\nSau khi sửa sẽ hỏi lưu project.");
+        var bFix = pF.add("button", undefined, "Sửa / nâng cấp rig đã tạo");
+
+        var pU = box(T3);
+        head(pU, "Cập nhật  v" + WS_VERSION, "Nguồn: link tải trực tiếp (mặc định là kênh GitHub) hoặc đường dẫn file trên máy / thư mục chung.\nKiểm tra: có bản mới thì tải, giữ bản cũ (.bak) và tự nạp lại panel.\nCần bật Preferences > Scripting & Expressions > Allow Scripts to Write Files and Access Network.");
+        var gU1 = row(pU);
+        var eUS = gU1.add("edittext", undefined, getSetting("updateSource", WS_DEFAULT_SOURCE)); eUS.preferredSize.width = 200;
+        var bUB = gU1.add("button", undefined, "..."); bUB.preferredSize = [26, 20];
+        var bUD = gU1.add("button", undefined, "Mặc định");
+        var gU2 = row(pU);
+        var bUC = gU2.add("button", undefined, "Kiểm tra cập nhật");
+        var cbUA = gU2.add("checkbox", undefined, "Tự kiểm tra khi mở"); cbUA.value = getSetting("autoCheck", "1") === "1";
+
+        // ---- dòng trạng thái ----
+        var info = w.add("statictext", undefined, "Chọn bình trong timeline.", {multiline: true});
+        info.preferredSize.height = 44;
         STATUS = function (t) { try { info.text = t; } catch (e) {} };
 
-        // --- events ---
-        bBuild.onClick = function () {
-            build(Math.max(1, parseInt(eC.text, 10) || 9), Math.max(1, parseInt(eR.text, 10) || 7), cbR.value, parseFloat(eGX.text), parseFloat(eGY.text));
+        // ================= sự kiện =================
+        for (t = 0; t < 4; t++) (function (ti) {
+            dd[ti].onChange = function () {
+                if (!dd[ti].selection) return;
+                var ci = dd[ti].selection.index + 1;
+                applyOverride(TIERS[ti], ci, cbAuto.value, true, "Color " + (ti + 1));
+                if (ci > 1) {
+                    var b = getBottles(true);
+                    app.beginUndoGroup("Water Sort: Fill");
+                    for (var q = 0; q < b.list.length; q++) {
+                        var fp = b.list[q].property("ADBE Layer Overrides").property(FILLS[ti]);
+                        if (fp && fp.numKeys === 0 && fp.value < 0.5) fp.setValue(100);
+                    }
+                    app.endUndoGroup();
+                    sF[ti].value = 100; eF[ti].text = "100";
+                }
+                autoReveal();
+            };
+            sF[ti].onChanging = function () { eF[ti].text = Math.round(sF[ti].value); };
+            sF[ti].onChange = function () { applyOverride(FILLS[ti], sF[ti].value, cbAuto.value, false, "Fill " + (ti + 1)); autoReveal(); };
+            eF[ti].onChange = function () { var v = num(eF[ti].text); if (isNaN(v)) return; v = Math.max(0, Math.min(100, v)); sF[ti].value = v; applyOverride(FILLS[ti], v, cbAuto.value, false, "Fill " + (ti + 1)); autoReveal(); };
+            cH[ti].onClick = function () {
+                applyOverride(HIDS[ti], cH[ti].value ? 1 : 0, cbAuto.value, true, "Hidden " + (ti + 1));
+                var b = getBottles(true);
+                app.beginUndoGroup("Water Sort: Hidden");
+                for (var q = 0; q < b.list.length; q++) {
+                    var rp = b.list[q].property("ADBE Layer Overrides").property(REVS[ti]);
+                    if (rp && rp.numKeys === 0) rp.setValue(cH[ti].value ? 0 : 100);
+                }
+                app.endUndoGroup();
+                autoReveal(b);
+            };
+            bKF[ti].onClick = function () {
+                if (dd[ti].selection) applyOverride(TIERS[ti], dd[ti].selection.index + 1, true, true, "Key Color");
+                applyOverride(FILLS[ti], num(eF[ti].text) || 0, true, false, "Key Fill");
+            };
+        })(t);
+
+        function keyColors() {
+            for (var t2 = 0; t2 < 4; t2++) {
+                if (dd[t2].selection) applyOverride(TIERS[t2], dd[t2].selection.index + 1, true, true, "Key Color");
+                applyOverride(FILLS[t2], num(eF[t2].text) || 0, true, false, "Key Fill");
+            }
+        }
+        bKeyAll.onClick = function () {
+            keyColors();
+            applyOverride("Tilt", num(eRot.text) || 0, true, false, "Key Rotation");
+            applyOverride("Cap %", num(eCap.text) || 0, true, false, "Key Cap");
         };
-        bFix.onClick = fixOld;
+        bIn.onClick = function () { pour(true, ddPour.selection ? ddPour.selection.index + 2 : 2, num(eDur.text) || 20, cbRun.value); refresh(); };
+        bOut.onClick = function () { pour(false, 0, num(eDur.text) || 20, cbRun.value); refresh(); };
+
+        sRot.onChanging = function () { eRot.text = Math.round(sRot.value); };
+        sRot.onChange = function () { applyOverride("Tilt", sRot.value, cbAuto.value, false, "Rotation"); };
+        eRot.onChange = function () { var v = num(eRot.text); if (isNaN(v)) return; sRot.value = Math.max(-180, Math.min(180, v)); applyOverride("Tilt", v, cbAuto.value, false, "Rotation"); };
+        bKeyRot.onClick = function () { applyOverride("Tilt", num(eRot.text) || 0, true, false, "Key Rotation"); };
+
+        sCap.onChanging = function () { eCap.text = Math.round(sCap.value); };
+        sCap.onChange = function () { applyOverride("Cap %", sCap.value, cbAuto.value, false, "Cap"); };
+        eCap.onChange = function () { var v = num(eCap.text); if (isNaN(v)) return; v = Math.max(0, Math.min(100, v)); sCap.value = v; applyOverride("Cap %", v, cbAuto.value, false, "Cap"); };
+        bKeyCap.onClick = function () { applyOverride("Cap %", num(eCap.text) || 0, true, false, "Key Cap"); };
+        bCapOn.onClick = function () { capAnim(true, num(eDur.text) || 20); refresh(); };
+        bCapOff.onClick = function () { capAnim(false, num(eDur.text) || 20); refresh(); };
+
         function syncReveal() {
-            REVEAL.delay = Math.max(0, parseFloat(eRD.text) || 0);
-            REVEAL.dur = Math.max(1, parseFloat(eRT.text) || 18);
+            REVEAL.delay = Math.max(0, num(eRD.text) || 0);
+            REVEAL.dur = Math.max(1, num(eRT.text) || 18);
             AUTO_REVEAL.on = cbRv.value;
         }
         eRD.onChange = eRT.onChange = function () { syncReveal(); autoReveal(); };
@@ -1106,8 +1163,7 @@
             try { for (var q = 0; q < b.list.length; q++) { var r = bakeReveal(b.list[q], b.comp); if (r < 0) old++; else tot += r; } }
             catch (e) { alert(e.toString()); }
             app.endUndoGroup();
-            alert("Đã tạo " + tot + " lần lộ màu." + (old ? "\n" + old + " bình rig cũ: bấm 'Sửa rig đã tạo' trước." : ""));
-            lastSig = ""; readUI(true);
+            STATUS("Đã tạo " + tot + " lần mở màn che." + (old ? " " + old + " bình rig cũ: bấm 'Sửa / nâng cấp rig'." : ""));
         };
         bRvNow.onClick = function () {
             syncReveal();
@@ -1115,64 +1171,51 @@
             app.beginUndoGroup("Water Sort: Reveal now");
             try {
                 for (var q = 0; q < b.list.length; q++) {
-                    var ov = b.list[q].property("ADBE Layer Overrides"), top = exposedTop(ov, b.comp.time);
+                    var ov = b.list[q].property("ADBE Layer Overrides"), tp0 = exposedTop(ov, b.comp.time);
                     var save = REVEAL.delay; REVEAL.delay = 0;
-                    if (top >= 0 && isHiddenAt(ov, top, b.comp.time)) keyReveal(ov, top, b.comp.time, b.comp.frameDuration);
+                    if (tp0 >= 0 && isHiddenAt(ov, tp0, b.comp.time)) keyReveal(ov, tp0, b.comp.time, b.comp.frameDuration);
                     REVEAL.delay = save;
                 }
             } catch (e) { alert(e.toString()); }
             app.endUndoGroup();
-            lastSig = ""; readUI(true);
+            refresh();
         };
-        bRelay.onClick = function () { relayout(Math.max(1, parseInt(eC.text, 10) || 9), parseFloat(eGX.text), parseFloat(eGY.text)); };
-        bDiag.onClick = diagnose;
+
         cbWA.onClick = function () { applyOverride("Wave Auto", cbWA.value ? 1 : 0, false, true, "Wave Auto"); };
         sWM.onChanging = function () { eWM.text = Math.round(sWM.value); };
         sWM.onChange = function () { applyOverride("Wave Manual %", sWM.value, cbAuto.value, false, "Wave Manual"); };
-        eWM.onChange = function () { var v = parseFloat(eWM.text); if (isNaN(v)) return; v = Math.max(0, Math.min(100, v)); sWM.value = v; applyOverride("Wave Manual %", v, cbAuto.value, false, "Wave Manual"); };
-        bKWM.onClick = function () { applyOverride("Wave Manual %", parseFloat(eWM.text) || 0, true, false, "Key Wave Manual"); };
+        eWM.onChange = function () { var v = num(eWM.text); if (isNaN(v)) return; v = Math.max(0, Math.min(100, v)); sWM.value = v; applyOverride("Wave Manual %", v, cbAuto.value, false, "Wave Manual"); };
+        bKWM.onClick = function () { applyOverride("Wave Manual %", num(eWM.text) || 0, true, false, "Key Wave Manual"); };
+        for (var k5 = 0; k5 < WF.length; k5++) (function (k2) {
+            eW[k2].onChange = function () { var v = num(eW[k2].text); if (isNaN(v)) return; applyOverride(WF[k2][0], v, cbAuto.value, false, WF[k2][0]); };
+        })(k5);
         bKW.onClick = function () {
-            for (var k3 = 0; k3 < WF.length; k3++) applyOverride(WF[k3][0], parseFloat(eW[k3].text) || 0, true, false, "Key Wave");
-            applyOverride("Wave Manual %", parseFloat(eWM.text) || 0, true, false, "Key Wave");
-        };
-        sCap.onChanging = function () { eCap.text = Math.round(sCap.value); };
-        sCap.onChange = function () { applyOverride("Cap %", sCap.value, cbAuto.value, false, "Cap"); };
-        eCap.onChange = function () { var v = parseFloat(eCap.text); if (isNaN(v)) return; v = Math.max(0, Math.min(100, v)); sCap.value = v; applyOverride("Cap %", v, cbAuto.value, false, "Cap"); };
-        bKeyCap.onClick = function () { applyOverride("Cap %", parseFloat(eCap.text) || 0, true, false, "Key Cap"); };
-        bCapOn.onClick = function () { capAnim(true, parseFloat(eDur.text) || 20); bRead.onClick(); };
-        bCapOff.onClick = function () { capAnim(false, parseFloat(eDur.text) || 20); bRead.onClick(); };
-        function num(s) { var v = parseFloat(s); return isNaN(v) ? NaN : v; }
-
-        sRot.onChanging = function () { eRot.text = Math.round(sRot.value); };
-        sRot.onChange = function () { applyOverride("Tilt", sRot.value, cbAuto.value, false, "Rotation"); };
-        eRot.onChange = function () { var v = num(eRot.text); if (isNaN(v)) return; sRot.value = Math.max(-180, Math.min(180, v)); applyOverride("Tilt", v, cbAuto.value, false, "Rotation"); };
-        bKeyRot.onClick = function () { applyOverride("Tilt", num(eRot.text) || 0, true, false, "Key Rotation"); };
-
-        function keyColors() {
-            for (var t2 = 0; t2 < 4; t2++) {
-                if (dd[t2].selection) applyOverride(TIERS[t2], dd[t2].selection.index + 1, true, true, "Key Color");
-                applyOverride(FILLS[t2], parseFloat(eF[t2].text) || 0, true, false, "Key Fill");
-            }
-        }
-        bKeyAll.onClick = function () {
-            keyColors();
-            applyOverride("Tilt", num(eRot.text) || 0, true, false, "Key Rotation");
-            applyOverride("Cap %", parseFloat(eCap.text) || 0, true, false, "Key Cap");
+            for (var k3 = 0; k3 < WF.length; k3++) applyOverride(WF[k3][0], num(eW[k3].text) || 0, true, false, "Key Wave");
+            applyOverride("Wave Manual %", num(eWM.text) || 0, true, false, "Key Wave");
         };
 
-        bIn.onClick = function () { pour(true, ddPour.selection ? ddPour.selection.index + 2 : 2, parseFloat(eDur.text) || 20, cbRun.value); bRead.onClick(); };
-        bOut.onClick = function () { pour(false, 0, parseFloat(eDur.text) || 20, cbRun.value); bRead.onClick(); };
+        bBuild.onClick = function () { build(Math.max(1, parseInt(eC.text, 10) || 9), Math.max(1, parseInt(eR.text, 10) || 7), cbR.value, num(eGX.text), num(eGY.text)); };
+        bRelay.onClick = function () { relayout(Math.max(1, parseInt(eC.text, 10) || 9), num(eGX.text), num(eGY.text)); };
+        bFix.onClick = fixOld;
+        bDiag.onClick = diagnose;
 
+        eUS.onChange = function () { setSetting("updateSource", eUS.text); };
+        bUB.onClick = function () { var f = File.openDialog("Chọn file WaterSort_Panel.jsx bản mới nhất", "*.jsx"); if (f) { eUS.text = f.fsName; setSetting("updateSource", f.fsName); } };
+        bUD.onClick = function () { eUS.text = WS_DEFAULT_SOURCE; setSetting("updateSource", WS_DEFAULT_SOURCE); };
+        bUC.onClick = function () { setSetting("updateSource", eUS.text); checkUpdate(false); };
+        cbUA.onClick = function () { setSetting("autoCheck", cbUA.value ? "1" : "0"); };
+
+        // ================= đọc bình lên panel =================
         var lastSig = "";
         function readUI(quiet) {
             var b = getBottles(quiet);
             if (!b.list.length) { if (quiet && lastSig !== "none") { info.text = "Chưa chọn bình nào."; lastSig = "none"; } return; }
             var L0 = b.list[0], ov = L0.property("ADBE Layer Overrides"), t0 = b.comp.time, q;
-            var cols = [], fills = [];
-            for (q = 0; q < 4; q++) { cols[q] = Math.round(ov.property(TIERS[q]).valueAtTime(t0, false)); fills[q] = ov.property(FILLS[q]).valueAtTime(t0, false); }
-            var sig = b.comp.id + "|" + L0.index + "|" + b.list.length + "|" + t0 + "|" + cols.join(",") + "|" + fills.join(",");
-            try { for (q = 0; q < 4; q++) sig += "|" + ov.property(HIDS[q]).valueAtTime(t0, false) + ":" + ov.property(REVS[q]).valueAtTime(t0, false); } catch (eG) {}
-            try { sig += "|" + ov.property("Tilt").valueAtTime(t0, false) + "|" + ov.property("Cap %").valueAtTime(t0, false); } catch (eS) {}
+            function val(n, d) { var p = ov.property(n); return p ? p.valueAtTime(t0, false) : d; }
+            var cols = [], fills = [], hid = [], rev = [];
+            for (q = 0; q < 4; q++) { cols[q] = Math.round(val(TIERS[q], 1)); fills[q] = val(FILLS[q], 0); hid[q] = val(HIDS[q], 0); rev[q] = val(REVS[q], 100); }
+            var rot = val("Tilt", 0), cap = val("Cap %", 0);
+            var sig = b.comp.id + "|" + L0.index + "|" + b.list.length + "|" + t0 + "|" + cols + "|" + fills + "|" + hid + "|" + rev + "|" + rot + "|" + cap;
             if (quiet && sig === lastSig) return;
             lastSig = sig;
             for (q = 0; q < 4; q++) {
@@ -1180,32 +1223,28 @@
                 if (cols[q] >= 1 && cols[q] <= PICK.length) dd[q].selection = cols[q] - 1; else dd[q].selection = null;
                 dd[q].onChange = h;
                 sF[q].value = Math.max(0, Math.min(100, fills[q])); eF[q].text = Math.round(fills[q]);
-                try { cH[q].value = ov.property(HIDS[q]).valueAtTime(t0, false) > 0.5; } catch (eH) { cH[q].value = false; }
+                cH[q].value = hid[q] > 0.5;
             }
-            try { var cv = ov.property("Cap %").valueAtTime(t0, false); sCap.value = Math.max(0, Math.min(100, cv)); eCap.text = Math.round(cv); } catch (eC) {}
-            var waveOk = true;
-            try {
-                cbWA.value = ov.property("Wave Auto").valueAtTime(t0, false) > 0.5;
-                var wm = ov.property("Wave Manual %").valueAtTime(t0, false); sWM.value = Math.max(0, Math.min(100, wm)); eWM.text = Math.round(wm);
-                for (var k4 = 0; k4 < WF.length; k4++) eW[k4].text = Math.round(ov.property(WF[k4][0]).valueAtTime(t0, false) * 100) / 100;
-            } catch (eWv) { waveOk = false; }
-            var rot = ov.property("Tilt").valueAtTime(t0, false);
+            sCap.value = Math.max(0, Math.min(100, cap)); eCap.text = Math.round(cap);
             sRot.value = Math.max(-180, Math.min(180, rot)); eRot.text = Math.round(rot * 10) / 10;
-            // thứ tự đang HIỂN THỊ trong bình (tầng trống/Fill 0 bị bỏ, nước rơi xuống)
+            if (ov.property("Wave Auto")) {
+                cbWA.value = val("Wave Auto", 1) > 0.5;
+                var wm = val("Wave Manual %", 0); sWM.value = Math.max(0, Math.min(100, wm)); eWM.text = Math.round(wm);
+                for (var k4 = 0; k4 < WF.length; k4++) eW[k4].text = Math.round(val(WF[k4][0], 0) * 100) / 100;
+            }
             var vis = [];
             for (q = 0; q < 4; q++) if (cols[q] > 1 && fills[q] > 0.1) {
-                var hq = 0; try { if (ov.property(HIDS[q]).valueAtTime(t0, false) > 0.5) hq = 100 - ov.property(REVS[q]).valueAtTime(t0, false); } catch (eV) {}
-                vis.push((hq > 0.5 ? "?" : "") + NAMES[cols[q] - 1] + (hq > 0.5 && hq < 99.5 ? " (lộ " + Math.round(100 - hq) + "%)" : "") + (fills[q] < 99.5 ? " " + Math.round(fills[q]) + "%" : ""));
+                var hq = hid[q] > 0.5 ? 100 - rev[q] : 0;
+                vis.push((hq > 0.5 ? "?" : "") + NAMES[cols[q] - 1] + (hq > 0.5 && hq < 99.5 ? "(" + Math.round(100 - hq) + "%)" : "") + (fills[q] < 99.5 ? " " + Math.round(fills[q]) + "%" : ""));
             }
             var oldH = []; for (q = 0; q < 4; q++) if (cols[q] === NAMES.length) oldH.push("T" + (q + 1));
-            info.text = (oldH.length ? "! " + oldH.join(",") + " đang dùng 'Hidden' kiểu cũ: chọn màu thật + tích Che.\n" : "") + L0.name + (b.list.length > 1 ? " (+" + (b.list.length - 1) + " bình)" : "") +
-                        "\nĐang thấy (đáy→trên): " + (vis.length ? vis.join(" | ") : "rỗng") +
-                        (waveOk ? "" : "\nChưa có sóng: bấm 'Sửa rig đã tạo'.");
+            info.text = L0.name + (b.list.length > 1 ? " (+" + (b.list.length - 1) + ")" : "") + ": " + (vis.length ? vis.join(" | ") : "rỗng") +
+                        (oldH.length ? "\n! " + oldH.join(",") + " dùng 'Hidden' cũ: chọn màu thật + tích Che." : "");
         }
+        function refresh() { lastSig = ""; try { readUI(true); } catch (e) {} }
         bRead.onClick = function () { lastSig = ""; readUI(false); };
 
-        // tự cập nhật panel khi đổi bình đang chọn / playhead / giá trị
-        // Tự cập nhật: chỉ chạy khi bật checkbox; tự dừng nếu panel đóng hoặc gặp lỗi
+        // Tự đọc (tuỳ chọn) - tự dừng khi panel đóng hoặc gặp lỗi
         function stopLive() { try { if ($.global.__wsTask) app.cancelTask($.global.__wsTask); } catch (eT) {} $.global.__wsTask = null; }
         stopLive();
         $.global.__wsPoll = function () {
@@ -1217,14 +1256,15 @@
         };
         cbLive.onClick = function () {
             stopLive();
-            if (cbLive.value) { $.global.__wsTask = app.scheduleTask("$.global.__wsPoll()", 700, true); readUI(true); }
+            if (cbLive.value) { $.global.__wsTask = app.scheduleTask("$.global.__wsPoll()", 700, true); refresh(); }
         };
-        // cập nhật khi rê chuột vào panel
-        var busy = false;
+        // rê chuột vào panel -> đọc lại (tối đa 1 lần / giây)
+        var lastHover = 0;
         w.addEventListener("mouseover", function () {
-            if (busy) return; busy = true;
+            var now = new Date().getTime();
+            if (now - lastHover < 1000) return;
+            lastHover = now;
             try { readUI(true); } catch (eM) {}
-            busy = false;
         });
 
         w.onResizing = w.onResize = function () { this.layout.resize(); };
