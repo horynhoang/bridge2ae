@@ -9,7 +9,7 @@
 */
 (function (thisObj) {
 
-    var WS_VERSION = "2026.12.21.13";        // tăng số này mỗi bản phát hành
+    var WS_VERSION = "2026.12.21.14";        // tăng số này mỗi bản phát hành
     var WS_SETTINGS = "WaterSortPanel";
     var WS_DEFAULT_SOURCE = "https://raw.githubusercontent.com/horynhoang/bridge2ae/watersort/WaterSort_Panel.jsx";
 
@@ -165,6 +165,10 @@
             else if (L.name.indexOf("HIDDEN_ICON") === 0 || (S[3] && L.source === S[3])) P.icons.push(L);
             else if (L.name === "bottle_cap" || (capS && L.source === capS)) P.cap = L;
         }
+        P.icons.sort(function (a, b) {
+            var x = parseInt((/(\d+)$/.exec(a.name) || [0, 99])[1], 10), y = parseInt((/(\d+)$/.exec(b.name) || [0, 99])[1], 10);
+            return x - y;
+        });
         return P;
     }
     // Gắn (hoặc cập nhật) toàn bộ expression của rig theo logic mới nhất
@@ -795,31 +799,38 @@
             rp.setTemporalEaseAtKey(b, [new KeyframeEase(0, inB)], rp.keyOutTemporalEase(b));
         } catch (e) {}
     }
-    // Quét keyframe Fill của bình: mỗi khi 1 tầng Hidden trở thành tầng trên cùng -> tạo key lộ màu
-    function bakeReveal(L, comp) {
+    // Quét keyframe Fill/màu của bình: lúc 1 tầng Hidden thành tầng trên cùng -> key mờ dần lớp che.
+    // actT: playhead của thao tác. Nếu tầng lộ ra do chỉnh tĩnh (không có key), lớp che mờ dần từ actT.
+    function bakeReveal(L, comp, actT) {
         var ov = L.property("ADBE Layer Overrides"), fd = comp.frameDuration, k, q, n = 0;
         if (!ov.property(REVS[0]) || !ov.property(HIDS[0])) return -1;
+        if (actT === undefined || actT === null) actT = comp.time;
         var times = [0];
         for (k = 0; k < 4; k++) {
             var fp = ov.property(FILLS[k]); for (q = 1; q <= fp.numKeys; q++) times.push(fp.keyTime(q));
             var cp = ov.property(TIERS[k]); for (q = 1; q <= cp.numKeys; q++) times.push(cp.keyTime(q));
         }
         times.sort(function (a, b) { return a - b; });
-        var done = [false, false, false, false], hid = [];
-        for (k = 0; k < 4; k++) {
-            hid[k] = ov.property(HIDS[k]).value > 0.5 || ov.property(HIDS[k]).numKeys > 0;
-            if (!hid[k]) continue;
-            var rp = ov.property(REVS[k]);
-            while (rp.numKeys) rp.removeKey(1);
-            rp.setValue(0);
-        }
+        var hid = [], exp = [null, null, null, null];
+        for (k = 0; k < 4; k++) hid[k] = ov.property(HIDS[k]).value > 0.5 || ov.property(HIDS[k]).numKeys > 0;
         for (q = 0; q < times.length; q++) {
             var t = times[q], top = exposedTop(ov, t + fd * 0.5);
-            if (top < 0 || !hid[top] || done[top]) continue;
+            if (top < 0 || !hid[top] || exp[top] !== null) continue;
             if (ov.property(HIDS[top]).valueAtTime(t, false) < 0.5) continue;
-            done[top] = true; n++;
-            if (t <= 0) ov.property(REVS[top]).setValue(100);   // đầu clip đã là tầng trên cùng -> lộ sẵn (như trong game)
-            else keyReveal(ov, top, t, fd);
+            exp[top] = t;
+        }
+        for (k = 0; k < 4; k++) {
+            if (!hid[k]) continue;
+            var rp = ov.property(REVS[k]);
+            if (exp[k] === null) { while (rp.numKeys) rp.removeKey(1); rp.setValue(0); continue; }   // chưa lộ -> còn che
+            if (exp[k] <= 0) {                                       // lộ do chỉnh tĩnh
+                if (rp.numKeys >= 2) { n++; continue; }              // đã có chuyển động mờ -> giữ nguyên
+                while (rp.numKeys) rp.removeKey(1);
+                keyReveal(ov, k, actT, fd); n++; continue;
+            }
+            while (rp.numKeys) rp.removeKey(1);
+            rp.setValue(0);
+            keyReveal(ov, k, exp[k], fd); n++;
         }
         return n;
     }
@@ -833,7 +844,7 @@
             for (var i = 0; i < b.list.length; i++) {
                 var ov = b.list[i].property("ADBE Layer Overrides"), any = false;
                 for (var k = 0; k < 4; k++) { var hp = ov.property(HIDS[k]); if (hp && (hp.value > 0.5 || hp.numKeys)) any = true; }
-                if (any) bakeReveal(b.list[i], b.comp);
+                if (any) bakeReveal(b.list[i], b.comp, b.comp.time);
             }
         } catch (e) {}
         app.endUndoGroup();
@@ -1192,7 +1203,6 @@
                     if (rp && rp.numKeys === 0) rp.setValue(cH[ti].value ? 0 : 100);
                 }
                 app.endUndoGroup();
-                autoReveal(b);
             };
             bKF[ti].onClick = function () {
                 if (dd[ti].selection) applyOverride(TIERS[ti], dd[ti].selection.index + 1, true, true, "Key Color");
