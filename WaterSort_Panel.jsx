@@ -9,7 +9,7 @@
 */
 (function (thisObj) {
 
-    var WS_VERSION = "2026.12.21.8";        // tăng số này mỗi bản phát hành
+    var WS_VERSION = "2026.12.21.9";        // tăng số này mỗi bản phát hành
     var WS_SETTINGS = "WaterSortPanel";
     var WS_DEFAULT_SOURCE = "https://raw.githubusercontent.com/horynhoang/bridge2ae/watersort/WaterSort_Panel.jsx";
 
@@ -1015,7 +1015,7 @@
 
         // ================= TAB 1: Bình =================
         var pT = box(T1);
-        head(pT, "Tầng màu", "Mỗi hàng là 1 tầng (T4 trên cùng, T1 đáy).\n- Màu: màu thật của tầng (Empty = trống).\n- Thanh + số: Fill % (0 = ẩn, 100 = đầy). Chọn màu cho tầng Fill 0 thì tự lên 100.\n- Che: màn che dấu ?, tự mở khi các tầng trên đổ hết.\n- ◆: key màu + fill tầng đó.\nTầng trống/Fill 0 bị bỏ, nước tầng trên rơi xuống.");
+        head(pT, "Tầng màu", "Mỗi hàng là 1 tầng (T4 trên cùng, T1 đáy).\n- Màu: màu thật của tầng (Empty = trống).\n- Thanh + số: Fill % (0 = ẩn, 100 = đầy). Chọn màu cho tầng Fill 0 thì tự lên 100.\n- Hidden: che màu bằng dấu ?, tự mở khi các tầng trên đổ hết.\n- ◆: key màu + fill tầng đó.\nTầng trống/Fill 0 bị bỏ, nước tầng trên rơi xuống.");
         var dd = [], sF = [], eF = [], bKF = [], cH = [], LBL = ["T1", "T2", "T3", "T4"];
         for (var t = 3; t >= 0; t--) {
             var g = row(pT);
@@ -1023,13 +1023,13 @@
             dd[t] = g.add("dropdownlist", undefined, PICK); dd[t].selection = 0; dd[t].preferredSize.width = 92;
             sF[t] = g.add("slider", undefined, 100, 0, 100); sF[t].preferredSize.width = 70;
             eF[t] = g.add("edittext", undefined, "100"); eF[t].characters = 3;
-            cH[t] = g.add("checkbox", undefined, "Che");
+            cH[t] = g.add("checkbox", undefined, "Hidden");
             bKF[t] = g.add("button", undefined, "◆"); bKF[t].preferredSize = [24, 20];
         }
         var bKeyAll = pT.add("button", undefined, "◆ Key tất cả (màu, fill, nghiêng, nắp)");
 
         var pP = box(T1);
-        head(pP, "Đổ nước", "Tạo keyframe từ playhead, kéo dài 'Thời gian' frame.\n▲ Đổ vào: tầng trống thấp nhất nhận màu chọn, Fill 0 → 100.\n▼ Đổ ra: tầng trên cùng (hoặc cả khối cùng màu) Fill → 0.\nSau khi đổ, màn che tự mở nếu có (xem tab Hiệu ứng).");
+        head(pP, "Đổ nước", "Tạo keyframe từ playhead, kéo dài 'Thời gian' frame.\n▲ Đổ vào: tầng trống thấp nhất nhận màu chọn, Fill 0 → 100.\n▼ Đổ ra: tầng trên cùng (hoặc cả khối cùng màu) Fill → 0.\nSau khi đổ, tầng Hidden tự lộ nếu có (xem tab Hiệu ứng).");
         var gP1 = row(pP);
         var ddPour = gP1.add("dropdownlist", undefined, PICK.slice(1)); ddPour.selection = 0; ddPour.preferredSize.width = 92;
         var bIn = gP1.add("button", undefined, "▲ Đổ vào");
@@ -1049,7 +1049,7 @@
         var bKeyRot = gR.add("button", undefined, "◆"); bKeyRot.preferredSize = [24, 20];
 
         var pC = box(T2);
-        head(pC, "Nắp", "Nắp chỉ hiện khi cả 4 tầng cùng 1 màu, đầy và không còn màn che.\nCap %: 0 = ẩn, 100 = đóng (rơi xuống cổ bình).\nĐóng/Mở: tạo key từ playhead theo 'Thời gian' ở tab Bình.");
+        head(pC, "Nắp", "Nắp chỉ hiện khi cả 4 tầng cùng 1 màu, đầy và không còn Hidden.\nCap %: 0 = ẩn, 100 = đóng (rơi xuống cổ bình).\nĐóng/Mở: tạo key từ playhead theo 'Thời gian' ở tab Bình.");
         var gC1 = row(pC);
         var sCap = gC1.add("slider", undefined, 0, 0, 100); sCap.preferredSize.width = 150;
         var eCap = gC1.add("edittext", undefined, "0"); eCap.characters = 4;
@@ -1059,7 +1059,7 @@
         var bCapOff = gC2.add("button", undefined, "Mở nắp");
 
         var pV = box(T2);
-        head(pV, "Màn che (?)", "Tầng có tích 'Che' hiện dấu ? trên lớp màu tối. Khi các tầng trên đổ hết (Empty / Fill 0) lớp che mờ dần (opacity giảm) để lộ màu thật, dấu ? cũng mờ theo.\nTrễ: số frame chờ trước khi mờ. Mờ dần: thời gian mờ (frame) = tốc độ.\nKiểu: Đều / Êm / Nhanh→chậm / Chậm→nhanh.\nĐộ che %: chỉnh tay độ che của 1 tầng (100 = che hẳn, 0 = mất che), ◆ để key.\nTự động: mỗi lần chỉnh trên panel thì tính lại key mở (ghi đè key chỉnh tay - tắt nếu muốn kéo key Tier k Reveal %).\nTạo key: dùng khi bạn tự key Fill ngoài panel.\nLộ ngay: mở tầng che trên cùng tại playhead.");
+        head(pV, "Hidden (?)", "Tầng có tích 'Hidden' hiện dấu ? trên lớp màu tối. Khi các tầng trên đổ hết (Empty / Fill 0) lớp Hidden mờ dần (opacity giảm) để lộ màu thật, dấu ? cũng mờ theo.\nTrễ: số frame chờ trước khi mờ. Mờ dần: thời gian mờ (frame) = tốc độ.\nKiểu: Đều / Êm / Nhanh→chậm / Chậm→nhanh.\nĐộ Hidden %: chỉnh tay độ che của 1 tầng (100 = che hẳn, 0 = lộ hẳn), ◆ để key.\nTự động: mỗi lần chỉnh trên panel thì tính lại key mở (ghi đè key chỉnh tay - tắt nếu muốn kéo key Tier k Reveal %).\nTạo key: dùng khi bạn tự key Fill ngoài panel.\nLộ ngay: mở tầng che trên cùng tại playhead.");
         var gV1 = row(pV);
         var cbRv = gV1.add("checkbox", undefined, "Tự động"); cbRv.value = true;
         gV1.add("statictext", undefined, "Trễ"); var eRD = gV1.add("edittext", undefined, "4"); eRD.characters = 3;
@@ -1069,7 +1069,7 @@
         gV0.add("statictext", undefined, "Kiểu");
         var ddEase = gV0.add("dropdownlist", undefined, ["Đều", "Êm", "Nhanh→chậm", "Chậm→nhanh"]); ddEase.selection = 1;
         var gV3 = row(pV);
-        gV3.add("statictext", undefined, "Độ che");
+        gV3.add("statictext", undefined, "Độ Hidden");
         var ddCT = gV3.add("dropdownlist", undefined, ["T4", "T3", "T2", "T1"]); ddCT.selection = 0;
         var sCO = gV3.add("slider", undefined, 100, 0, 100); sCO.preferredSize.width = 80;
         var eCO = gV3.add("edittext", undefined, "100"); eCO.characters = 3;
@@ -1113,7 +1113,7 @@
         var bRelay = gS3.add("button", undefined, "Dàn lại bình chọn");
 
         var pF = box(T3);
-        head(pF, "Sửa rig", "Cập nhật mọi BOTTLE_RIG trong project lên logic mới nhất (giữ position, keyframe):\nmặt nước, màn che, nắp, sóng, khoảng trống cho nắp, anchor sau crash, gỡ lưới tự động cũ.\nSau khi sửa sẽ hỏi lưu project.");
+        head(pF, "Sửa rig", "Cập nhật mọi BOTTLE_RIG trong project lên logic mới nhất (giữ position, keyframe):\nmặt nước, Hidden, nắp, sóng, khoảng trống cho nắp, anchor sau crash, gỡ lưới tự động cũ.\nSau khi sửa sẽ hỏi lưu project.");
         var bFix = pF.add("button", undefined, "Sửa / nâng cấp rig đã tạo");
 
         var pU = box(T3);
@@ -1223,7 +1223,7 @@
             try { for (var q = 0; q < b.list.length; q++) { var r = bakeReveal(b.list[q], b.comp); if (r < 0) old++; else tot += r; } }
             catch (e) { alert(e.toString()); }
             app.endUndoGroup();
-            STATUS("Đã tạo " + tot + " lần mở màn che." + (old ? " " + old + " bình rig cũ: bấm 'Sửa / nâng cấp rig'." : ""));
+            STATUS("Đã tạo " + tot + " lần lộ Hidden." + (old ? " " + old + " bình rig cũ: bấm 'Sửa / nâng cấp rig'." : ""));
         };
         bRvNow.onClick = function () {
             syncReveal();
@@ -1301,7 +1301,7 @@
             }
             var oldH = []; for (q = 0; q < 4; q++) if (cols[q] === NAMES.length) oldH.push("T" + (q + 1));
             info.text = L0.name + (b.list.length > 1 ? " (+" + (b.list.length - 1) + ")" : "") + ": " + (vis.length ? vis.join(" | ") : "rỗng") +
-                        (oldH.length ? "\n! " + oldH.join(",") + " dùng 'Hidden' cũ: chọn màu thật + tích Che." : "");
+                        (oldH.length ? "\n! " + oldH.join(",") + " dùng 'Hidden' cũ: chọn màu thật + tích Hidden." : "");
         }
         function refresh() { lastSig = ""; try { readUI(true); } catch (e) {} }
         bRead.onClick = function () { lastSig = ""; readUI(false); };
