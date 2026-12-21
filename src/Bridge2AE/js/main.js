@@ -120,6 +120,7 @@
   var NOTE_TEXT = {
     "vector-to-png": "Không chuyển được thành vector (gradient/pattern/nét đứt/clipping…), đã chuyển sang PNG",
     "text-to-png": "Không outline được chữ, đã chuyển sang PNG",
+    "selected": "Số layer đang chọn nhận được",
     "skip-adjustment": "Bỏ qua adjustment layer",
     "styled-to-png": "Có mask (hoặc đang gộp layer style) nên nội dung chuyển sang PNG – layer style vẫn giữ sửa được",
     "style-partial": "Hiệu ứng AE chưa hỗ trợ đã được gộp vào ảnh, các hiệu ứng còn lại vẫn là layer style sửa được",
@@ -165,7 +166,7 @@
     }).then(function (raw) {
       var r;
       try { r = JSON.parse(raw); } catch (e) { log("Phản hồi lạ: " + raw + " – hãy bấm “chẩn đoán” và gửi kết quả.", "bad"); return; }
-      (r.notes || []).forEach(function (n) { log(explainNote(n), "warn"); });
+      (r.notes || []).forEach(function (n) { log(explainNote(n), /^selected:/.test(n) ? "" : "warn"); });
       if (r.ok) {
         // detail = "OK|created|compName|errors"
         var parts = String(r.detail || "").split("|");

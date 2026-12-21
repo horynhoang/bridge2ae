@@ -6,18 +6,51 @@ B2AE.PS = {};
 function cTID(s) { return charIDToTypeID(s); }
 function sTID(s) { return stringIDToTypeID(s); }
 
+// IDs of all selected layers. Several ways of asking are tried (they differ between
+// Photoshop versions); the answer with the most layers wins.
 B2AE.PS.selectedIDs = function () {
-    var ids = [];
-    var ref = new ActionReference();
-    ref.putProperty(cTID("Prpr"), sTID("targetLayersIDs"));
-    ref.putEnumerated(cTID("Dcmn"), cTID("Ordn"), cTID("Trgt"));
-    var d = executeActionGet(ref);
-    if (d.hasKey(sTID("targetLayersIDs"))) {
-        var list = d.getList(sTID("targetLayersIDs"));
-        for (var i = 0; i < list.length; i++) ids.push(list.getReference(i).getIdentifier());
+    var best = [], method = "activeLayer", i;
+    function docRef(prop) {
+        var r = new ActionReference();
+        if (prop) r.putProperty(cTID("Prpr"), sTID(prop));
+        r.putEnumerated(cTID("Dcmn"), cTID("Ordn"), cTID("Trgt"));
+        return r;
     }
-    if (!ids.length) { try { ids.push(app.activeDocument.activeLayer.id); } catch (e) {} }
-    return ids;
+    function idsFromList(list) {
+        var out = [];
+        for (var k = 0; k < list.count; k++) out.push(list.getReference(k).getIdentifier());
+        return out;
+    }
+    function take(ids, m) { if (ids && ids.length > best.length) { best = ids; method = m; } }
+
+    // 1) targetLayersIDs (Photoshop CC 2017+)
+    try {
+        var d1 = executeActionGet(docRef("targetLayersIDs"));
+        if (d1.hasKey(sTID("targetLayersIDs"))) take(idsFromList(d1.getList(sTID("targetLayersIDs"))), "targetLayersIDs");
+    } catch (e1) {}
+    // 2) whole document descriptor
+    try {
+        var d2 = executeActionGet(docRef(null));
+        if (d2.hasKey(sTID("targetLayersIDs"))) take(idsFromList(d2.getList(sTID("targetLayersIDs"))), "document.targetLayersIDs");
+        if (d2.hasKey(sTID("targetLayers"))) {
+            var hasBg = false;
+            try { hasBg = d2.getBoolean(sTID("hasBackgroundLayer")); } catch (eBg) {}
+            var L = d2.getList(sTID("targetLayers")), out = [];
+            for (i = 0; i < L.count; i++) {
+                var idx = L.getReference(i).getIndex() + (hasBg ? 0 : 1);
+                try {
+                    var r = new ActionReference();
+                    r.putIndex(cTID("Lyr "), idx);
+                    out.push(executeActionGet(r).getInteger(sTID("layerID")));
+                } catch (eI) {}
+            }
+            take(out, "targetLayers");
+        }
+    } catch (e2) {}
+    // 3) fallback: the active layer
+    if (!best.length) { try { best = [app.activeDocument.activeLayer.id]; method = "activeLayer"; } catch (e3) {} }
+    B2AE.PS.selMethod = method;
+    return best;
 };
 
 B2AE.PS.desc = function (id) {
@@ -728,6 +761,7 @@ function B2AE_run(opts) {
             }
         }
         if (ids.length) B2AE.PS.selectMany(ids);
+        if (!opts.wholeFile && !opts.mergeAll) notes.unshift("selected:" + ids.length + " (" + B2AE.PS.selMethod + ")");
         return B2AE.finish(pkg, folder, notes);
     } catch (err) {
         return B2AE.stringify({ ok: false, code: "SCRIPT_ERROR", detail: err.toString() + " (line " + err.line + ")" });

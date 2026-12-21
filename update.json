@@ -1,5 +1,5 @@
 {
-  "version": "1.5.0",
-  "zip": "releases/Bridge2AE_v1.5.0.zip",
-  "notes": "Nhập nguyên file như AE import PSD/AI; gộp hiệu ứng chưa hỗ trợ vào ảnh, giữ hiệu ứng hỗ trợ"
+  "version": "1.5.1",
+  "zip": "releases/Bridge2AE_v1.5.1.zip",
+  "notes": "Sửa lỗi chọn nhiều layer trong Photoshop chỉ chuyển 1 layer"
 }
