@@ -9,16 +9,12 @@
 */
 (function (thisObj) {
 
-    var WS_VERSION = "2026.12.21.6";        // tăng số này mỗi bản phát hành
+    var WS_VERSION = "2026.12.21.7";        // tăng số này mỗi bản phát hành
     var WS_SETTINGS = "WaterSortPanel";
     var WS_DEFAULT_SOURCE = "https://raw.githubusercontent.com/horynhoang/bridge2ae/watersort/WaterSort_Panel.jsx";
 
     var LIB = "var C=thisComp.layer(\"CTRL\"), P=thisComp.layer(\"PIVOT\"), PAL=thisComp.layer(\"PALETTE\");\nfunction gv(n){return C.effect(n)(1).value;}\nfunction gs(n,d){try{return C.effect(n)(1).value;}catch(e){return d;}}\n// m\u00e0u c\u1ee7a 1 kh\u1ed1i: tr\u1ed9n gi\u1eefa m\u00e0u th\u1eadt v\u00e0 m\u00e0u Hidden theo m\u1ee9c \u0111ang \u1ea9n h (1 = \u1ea9n h\u1eb3n)\nfunction pcol(run,kind){var a=PAL.effect(NAMES[run.c-1]+\" \"+kind)(\"Color\").value;if(run.h<=0.0005)return a;\n var b=PAL.effect(\"Hidden \"+kind)(\"Color\").value,h=run.h;return [a[0]+(b[0]-a[0])*h,a[1]+(b[1]-a[1])*h,a[2]+(b[2]-a[2])*h,1];}\nvar NAMES=[\"Empty\",\"Red\",\"Blue\",\"Green\",\"Yellow\",\"Cyan\",\"Purple\",\"Pink\",\"Orange\",\"Dark Green\",\"Magenta\",\"Brown\",\"Beige\",\"Turquoise\",\"Indigo\",\"Blue Gray\",\"Neon Green\",\"Hidden\"];\nvar HIDDEN=18, XL=-119.5, XR=119.5, TOP=-253.5, BC=253.5, RY=45, BASEW=239;\nfunction tc(p){return P.toComp(p);}\nfunction depth(A,w,h,th){var s=Math.abs(Math.sin(th)),c=Math.abs(Math.cos(th));\n if(s<1e-4)return A/w; if(c<1e-4)return A/h;\n var a=w*s,b=h*c,m=Math.min(a,b),M=Math.max(a,b),k=1/(s*c),Lm=m*k,tot=w*h; A=clamp(A,0,tot);\n var A1=k*m*m/2; if(A<=A1)return Math.sqrt(2*A/k); if(A<=A1+Lm*(M-m))return m+(A-A1)/Lm;\n return (a+b)-Math.sqrt(Math.max(0,2*(tot-A)/k));}\nfunction chord(y,Q){var xs=[],i,a,b;\n for(i=0;i<4;i++){a=Q[i];b=Q[(i+1)%4];\n  if((a[1]-y)*(b[1]-y)<=0&&Math.abs(b[1]-a[1])>1e-6)xs.push(a[0]+(b[0]-a[0])*(y-a[1])/(b[1]-a[1]));}\n if(xs.length<2){xs=[];var W=[[Q[0],Q[3]],[Q[1],Q[2]]];\n  for(i=0;i<2;i++){a=W[i][0];b=W[i][1];if(Math.abs(b[1]-a[1])>1e-6)xs.push(a[0]+(b[0]-a[0])*(y-a[1])/(b[1]-a[1]));}\n  if(xs.length<2)return [(Q[0][0]+Q[1][0])/2,0];}\n var mn=Math.min.apply(null,xs),mx=Math.max.apply(null,xs);return [(mn+mx)/2,mx-mn];}\nfunction liquid(){\n var t=[gv(\"Tier 1 (Bottom)\"),gv(\"Tier 2\"),gv(\"Tier 3\"),gv(\"Tier 4 (Top)\")],merge=gv(\"Merge Same Colors\"),runs=[],i;\n var f=[gv(\"Tier 1 Fill %\"),gv(\"Tier 2 Fill %\"),gv(\"Tier 3 Fill %\"),gv(\"Tier 4 Fill %\")];\n for(i=0;i<4;i++){var c=Math.round(t[i]),fi=clamp(f[i],0,100)/100;if(c<=1||fi<=0.001)continue;\n  var h=(c==HIDDEN)?1:(gs(\"Tier \"+(i+1)+\" Hidden\",0)?1-clamp(gs(\"Tier \"+(i+1)+\" Reveal %\",0),0,100)/100:0);\n  var r=runs.length?runs[runs.length-1]:null;\n  if(r&&merge&&r.c==c&&c!=HIDDEN&&h<0.001&&r.h<0.001)r.n+=fi;else runs.push({c:c,n:fi,h:h});}\n var tierH=gv(\"Tier Height\");\n var Q=[tc([XL,BC]),tc([XR,BC]),tc([XR,TOP]),tc([XL,TOP])];\n var w=length(Q[0],Q[1]),h=length(Q[0],Q[3]),sc=w/(XR-XL);\n var th=Math.atan2(Q[1][1]-Q[0][1],Q[1][0]-Q[0][0]);\n var low=Math.max(Q[0][1],Q[1][1],Q[2][1],Q[3][1]),cth=Math.abs(Math.cos(th)),Lfull=w/Math.max(cth,0.05);\n var y=[low],cum=0;\n for(i=0;i<runs.length;i++){cum+=w*runs[i].n*tierH*sc;y.push(low-depth(cum,w,h,th));}\n var cx=[],L=[],ry=[];\n for(i=0;i<y.length;i++){var ch=chord(y[i]-(i==0?0.01:0),Q);cx.push(ch[0]);L.push(ch[1]);ry.push(RY*sc*clamp(ch[1]/Lfull,0,1));}\n return {runs:runs,y:y,cx:cx,L:L,ry:ry,Q:Q,sc:sc,cth:cth,low:low,W:(w+h)*4,mx:(Q[0][0]+Q[2][0])/2};}\nvar L=liquid(),n=L.runs.length;\n";
-    var SOLVER = "var C=thisComp.layer(\"CTRL\"), P=thisComp.layer(\"PIVOT\"), PAL=thisComp.layer(\"PALETTE\");\nfunction gv(n){return C.effect(n)(1).value;}\nfunction gs(n,d){try{return C.effect(n)(1).value;}catch(e){return d;}}\n// m\u00e0u c\u1ee7a 1 kh\u1ed1i: tr\u1ed9n gi\u1eefa m\u00e0u th\u1eadt v\u00e0 m\u00e0u Hidden theo m\u1ee9c \u0111ang \u1ea9n h (1 = \u1ea9n h\u1eb3n)\nfunction pcol(run,kind){var a=PAL.effect(NAMES[run.c-1]+\" \"+kind)(\"Color\").value;if(run.h<=0.0005)return a;\n var b=PAL.effect(\"Hidden \"+kind)(\"Color\").value,h=run.h;return [a[0]+(b[0]-a[0])*h,a[1]+(b[1]-a[1])*h,a[2]+(b[2]-a[2])*h,1];}\nvar NAMES=[\"Empty\",\"Red\",\"Blue\",\"Green\",\"Yellow\",\"Cyan\",\"Purple\",\"Pink\",\"Orange\",\"Dark Green\",\"Magenta\",\"Brown\",\"Beige\",\"Turquoise\",\"Indigo\",\"Blue Gray\",\"Neon Green\",\"Hidden\"];\nvar HIDDEN=18, XL=-119.5, XR=119.5, TOP=-253.5, BC=253.5, RY=45, BASEW=239;\nfunction tc(p){return P.toComp(p);}\nfunction depth(A,w,h,th){var s=Math.abs(Math.sin(th)),c=Math.abs(Math.cos(th));\n if(s<1e-4)return A/w; if(c<1e-4)return A/h;\n var a=w*s,b=h*c,m=Math.min(a,b),M=Math.max(a,b),k=1/(s*c),Lm=m*k,tot=w*h; A=clamp(A,0,tot);\n var A1=k*m*m/2; if(A<=A1)return Math.sqrt(2*A/k); if(A<=A1+Lm*(M-m))return m+(A-A1)/Lm;\n return (a+b)-Math.sqrt(Math.max(0,2*(tot-A)/k));}\nfunction chord(y,Q){var xs=[],i,a,b;\n for(i=0;i<4;i++){a=Q[i];b=Q[(i+1)%4];\n  if((a[1]-y)*(b[1]-y)<=0&&Math.abs(b[1]-a[1])>1e-6)xs.push(a[0]+(b[0]-a[0])*(y-a[1])/(b[1]-a[1]));}\n if(xs.length<2){xs=[];var W=[[Q[0],Q[3]],[Q[1],Q[2]]];\n  for(i=0;i<2;i++){a=W[i][0];b=W[i][1];if(Math.abs(b[1]-a[1])>1e-6)xs.push(a[0]+(b[0]-a[0])*(y-a[1])/(b[1]-a[1]));}\n  if(xs.length<2)return [(Q[0][0]+Q[1][0])/2,0];}\n var mn=Math.min.apply(null,xs),mx=Math.max.apply(null,xs);return [(mn+mx)/2,mx-mn];}\nfunction liquid(){\n var t=[gv(\"Tier 1 (Bottom)\"),gv(\"Tier 2\"),gv(\"Tier 3\"),gv(\"Tier 4 (Top)\")],merge=gv(\"Merge Same Colors\"),runs=[],i;\n var f=[gv(\"Tier 1 Fill %\"),gv(\"Tier 2 Fill %\"),gv(\"Tier 3 Fill %\"),gv(\"Tier 4 Fill %\")];\n for(i=0;i<4;i++){var c=Math.round(t[i]),fi=clamp(f[i],0,100)/100;if(c<=1||fi<=0.001)continue;\n  var h=(c==HIDDEN)?1:(gs(\"Tier \"+(i+1)+\" Hidden\",0)?1-clamp(gs(\"Tier \"+(i+1)+\" Reveal %\",0),0,100)/100:0);\n  var r=runs.length?runs[runs.length-1]:null;\n  if(r&&merge&&r.c==c&&c!=HIDDEN&&h<0.001&&r.h<0.001)r.n+=fi;else runs.push({c:c,n:fi,h:h});}\n var tierH=gv(\"Tier Height\");\n var Q=[tc([XL,BC]),tc([XR,BC]),tc([XR,TOP]),tc([XL,TOP])];\n var w=length(Q[0],Q[1]),h=length(Q[0],Q[3]),sc=w/(XR-XL);\n var th=Math.atan2(Q[1][1]-Q[0][1],Q[1][0]-Q[0][0]);\n var low=Math.max(Q[0][1],Q[1][1],Q[2][1],Q[3][1]),cth=Math.abs(Math.cos(th)),Lfull=w/Math.max(cth,0.05);\n var y=[low],cum=0;\n for(i=0;i<runs.length;i++){cum+=w*runs[i].n*tierH*sc;y.push(low-depth(cum,w,h,th));}\n var cx=[],L=[],ry=[];\n for(i=0;i<y.length;i++){var ch=chord(y[i]-(i==0?0.01:0),Q);cx.push(ch[0]);L.push(ch[1]);ry.push(RY*sc*clamp(ch[1]/Lfull,0,1));}\n return {runs:runs,y:y,cx:cx,L:L,ry:ry,Q:Q,sc:sc,cth:cth,low:low,W:(w+h)*4,mx:(Q[0][0]+Q[2][0])/2};}\nvar L=liquid(),n=L.runs.length;\nfunction r2(v){return Math.round(v*100)/100;}\nfunction rd(A){var o=[];for(var j=0;j<A.length;j++)o.push([r2(A[j][0]),r2(A[j][1])]);return o;}\nvar KP=0.5523,S={n:n,body:[],path:[],icons:[],surf:null};\nfor(var k=1;k<=n;k++){\n var u=L.runs[k-1];S.body.push(pcol(u,\"body\"));\n var yt=L.y[k],yb=(k==1)?L.low+400:L.y[k-1],x0=L.mx-L.W/2,x1=L.mx+L.W/2;\n var PP=[[x0,yt]],II=[[0,0]],OO=[[0,0]];\n var rx=L.L[k]/2,ry=L.ry[k],c=L.cx[k];\n if(rx>0.5&&ry>0.1){PP.push([c-rx,yt],[c,yt-ry],[c+rx,yt]);II.push([0,0],[-KP*rx,0],[0,-KP*ry]);OO.push([0,-KP*ry],[KP*rx,0],[0,0]);}\n PP.push([x1,yt],[x1,yb]);II.push([0,0],[0,0]);OO.push([0,0],[0,0]);\n if(k>1){var rb=L.L[k-1]/2,qb=L.ry[k-1],cb=L.cx[k-1];\n  if(rb>0.5&&qb>0.1){PP.push([cb+rb,yb],[cb,yb+qb],[cb-rb,yb]);II.push([0,0],[KP*rb,0],[0,KP*qb]);OO.push([0,KP*qb],[-KP*rb,0],[0,0]);}}\n PP.push([x0,yb]);II.push([0,0]);OO.push([0,0]);\n S.path.push({p:rd(PP),i:rd(II),o:rd(OO)});\n var op=Math.max(u.c==HIDDEN?1:0,u.h)*clamp(u.n,0,1)*100,ic=null;\n if(op>0.01){var yy=(L.y[k-1]+L.y[k])/2+42*L.cth*L.sc,ch=chord(yy,L.Q);ic=[r2(ch[0]),r2(yy),r2(op)];}\n S.icons.push(ic);\n}\nif(n){var tr=L.runs[n-1],tc=(tr.h<0.001)?tr.c:0;\n S.surf={x:r2(L.cx[n]),y:r2(L.y[n]),sx:r2(L.L[n]/BASEW*100),sy:r2(L.ry[n]/RY*100),kind:(tc==5?1:(tc==13?2:0)),col:pcol(tr,\"surface\"),top:[r2(L.cx[n]),r2(L.y[n]),r2(L.L[n]),r2(L.ry[n])]};}\nJSON.stringify(S);\n";      // tính nước 1 lần / frame / bình, xuất JSON vào text layer _SOLVER
-    var SOLVER_NAME = "_SOLVER";
-    // các expression khác chỉ đọc kết quả (rẻ)
-    var READ = 'var S=JSON.parse((function(){var t=thisComp.layer("_SOLVER").text.sourceText;' +
-               'if(typeof t==="string")return t; var v=t.value; return (typeof v==="string")?v:String(t);})());';
+    var SOLVER_NAME = "_SOLVER";   // chỉ để dọn layer cũ
 
     var NAMES = ["Empty", "Red", "Blue", "Green", "Yellow", "Cyan", "Purple", "Pink", "Orange", "Dark Green",
                  "Magenta", "Brown", "Beige", "Turquoise", "Indigo", "Blue Gray", "Neon Green", "Hidden"];
@@ -118,11 +114,11 @@
         }
         try {
             var mk2 = wv.property("ADBE Mask Parade").property(1);
-            mk2.property("ADBE Mask Shape").expression = READ + "\n" + [
-                'var C=thisComp.layer("CTRL"), Z=[[0,0],[0,0],[0,0],[0,0]], r=createPath([[0,0],[1,0],[1,1],[0,1]],Z,Z,true);',
-                'if(S.surf&&C.effect("Wave Env")(1).value>0.0005){var t=S.surf.top, hw=t[2]/2+12, a=t[1]-t[3]-15, b=t[1]+t[3]+C.effect("Wave Depth")(1).value;',
-                ' r=createPath([[t[0]-hw,a],[t[0]+hw,a],[t[0]+hw,b],[t[0]-hw,b]],Z,Z,true);}',
-                'r;'].join("\n");
+            mk2.property("ADBE Mask Shape").expression = E([
+                'var Z=[[0,0],[0,0],[0,0],[0,0]], r=createPath([[0,0],[1,0],[1,1],[0,1]],Z,Z,true);',
+                'if(n&&gv("Wave Env")>0.0005){var hw=L.L[n]/2+12, a=L.y[n]-L.ry[n]-15, b=L.y[n]+L.ry[n]+gv("Wave Depth"), x0=L.cx[n]-hw, x1=L.cx[n]+hw;',
+                ' r=createPath([[x0,a],[x1,a],[x1,b],[x0,b]],Z,Z,true);}',
+                'r;'].join("\n"));
         } catch (eM) {}
         // đặt ngay trên cặp (matte + layer nước) cao nhất, dưới icon và thủy tinh phía trước
         var top = 0;
@@ -171,64 +167,68 @@
         }
         return P;
     }
-    // Gắn (hoặc cập nhật) toàn bộ expression của rig theo logic mới nhất (dùng _SOLVER)
+    // Gắn (hoặc cập nhật) toàn bộ expression của rig theo logic mới nhất
     function applyRig(rig, root, missing) {
         var P = findRigParts(rig, root), k;
-        // text layer giải toán: 1 lần / frame / bình
-        var sv = layerByName(rig, SOLVER_NAME);
-        if (!sv) {
-            sv = rig.layers.addText("{}"); sv.name = SOLVER_NAME;
-            sv.moveToEnd();
+        var sv = layerByName(rig, "_SOLVER"); if (sv) sv.remove();   // bỏ cách tính _SOLVER (bản .5/.6)
+        if (P.liq) {
+            var RV = P.liq.property("ADBE Root Vectors Group");
+            var okOld = RV.property("Run 1") && vecs(RV.property("Run 1")).property("Top");
+            if (!okOld) {   // dựng lại: mỗi khối = 2 elip + chữ nhật + merge Add + fill
+                for (k = RV.numProperties; k >= 1; k--) RV.property(k).remove();
+                for (k = 4; k >= 1; k--) {
+                    var gi = P.liq.property("ADBE Root Vectors Group").addProperty("ADBE Vector Group").propertyIndex;
+                    P.liq.property("ADBE Root Vectors Group").property(gi).name = "Run " + k;
+                    var GV = function () { return vecs(P.liq.property("ADBE Root Vectors Group").property(gi)); };
+                    GV().addProperty("ADBE Vector Shape - Ellipse").name = "Top";
+                    GV().addProperty("ADBE Vector Shape - Ellipse").name = "Bottom";
+                    GV().addProperty("ADBE Vector Shape - Rect").name = "Band";
+                    GV().addProperty("ADBE Vector Filter - Merge").name = "Add";
+                    GV().addProperty("ADBE Vector Graphic - Fill").name = "Fill";
+                }
+            }
         }
-        sv.enabled = false; sv.shy = true; try { sv.guideLayer = true; } catch (eG) {}
-        sv.property("ADBE Text Properties").property("ADBE Text Document").expression = SOLVER;
-
         if (P.piv) P.piv.transform.rotation.expression = 'thisComp.layer("CTRL").effect("Tilt")(1)';
         rigCap(P.cap);
-        if (P.liq) {
-            // dựng lại LIQUID: mỗi khối màu = 1 Path + 1 Fill (thay cho 2 elip + chữ nhật + merge)
-            var RV = P.liq.property("ADBE Root Vectors Group");
-            for (k = RV.numProperties; k >= 1; k--) RV.property(k).remove();
-            for (k = 4; k >= 1; k--) {
-                var gi = RV.addProperty("ADBE Vector Group").propertyIndex;
-                RV = P.liq.property("ADBE Root Vectors Group");
-                RV.property(gi).name = "Run " + k;
-                vecs(RV.property(gi)).addProperty("ADBE Vector Shape - Group");
-                RV = P.liq.property("ADBE Root Vectors Group");
-                vecs(RV.property(gi)).addProperty("ADBE Vector Graphic - Fill");
-                RV = P.liq.property("ADBE Root Vectors Group");
-            }
-            for (k = 1; k <= 4; k++) {
-                var V = vecs(P.liq.property("ADBE Root Vectors Group").property("Run " + k));
-                V.property("ADBE Vector Shape - Group").property("ADBE Vector Shape").expression = READ + '\nvar d=S.path[' + (k - 1) + '];' +
-                    '\nd?createPath(d.p,d.i,d.o,true):createPath([[-9999,-9999],[-9998,-9999],[-9999,-9998]],[],[],true);';
-                V.property("ADBE Vector Graphic - Fill").property("ADBE Vector Fill Color").expression = READ + '\nvar c=S.body[' + (k - 1) + ']; c?c:[0,0,0,1];';
-            }
+        if (P.liq) for (k = 1; k <= 4; k++) {
+            var R = vecs(P.liq.property("ADBE Root Vectors Group").property("Run " + k));
+            var K = 'var k=' + k + ';\n';
+            R.property("Top").property("ADBE Vector Ellipse Size").expression = E(K + 'var r=[0,0]; if(k<=n) r=[L.L[k],2*L.ry[k]]; r;');
+            R.property("Top").property("ADBE Vector Ellipse Position").expression = E(K + 'var r=[0,0]; if(k<=n) r=[L.cx[k],L.y[k]]; r;');
+            R.property("Bottom").property("ADBE Vector Ellipse Size").expression = E(K + 'var r=[0,0]; if(k<=n&&k>1) r=[L.L[k-1],2*L.ry[k-1]]; r;');
+            R.property("Bottom").property("ADBE Vector Ellipse Position").expression = E(K + 'var r=[0,0]; if(k<=n&&k>1) r=[L.cx[k-1],L.y[k-1]]; r;');
+            R.property("Band").property("ADBE Vector Rect Size").expression = E(K + 'var r=[0,0]; if(k<=n){var b=(k==1)?L.low+400:L.y[k-1]; r=[L.W,Math.max(0,b-L.y[k])];} r;');
+            R.property("Band").property("ADBE Vector Rect Position").expression = E(K + 'var r=[0,0]; if(k<=n){var b=(k==1)?L.low+400:L.y[k-1]; r=[L.mx,(b+L.y[k])/2];} r;');
+            R.property("Add").property("ADBE Vector Merge Type").setValue(2);
+            R.property("Fill").property("ADBE Vector Fill Color").expression = E(K + 'var r=[0,0,0,1]; if(k<=n) r=pcol(L.runs[k-1],"body"); r;');
         }
-        function rigSurface(ly, kind, colorize) {
+        // mặt nước trên cùng: màu riêng vàng/sữa chỉ dùng khi khối trên cùng đã lộ màu hẳn
+        var TOPC = 'var tr=n?L.runs[n-1]:null, tcI=(tr&&tr.h<0.001)?tr.c:0;\n';
+        function rigSurface(ly, cond, colorize) {
             if (!ly) return;
-            ly.transform.position.expression = READ + '\nS.surf?[S.surf.x,S.surf.y]:value;';
-            ly.transform.scale.expression = READ + '\nS.surf?[S.surf.sx,S.surf.sy]:value;';
+            ly.transform.position.expression = E('var r=value; if(n) r=[L.cx[n],L.y[n]]; r;');
+            ly.transform.scale.expression = E('var r=[100,100]; if(n) r=[L.L[n]/BASEW*100, L.ry[n]/RY*100]; r;');
             ly.transform.rotation.setValue(0);
-            ly.transform.opacity.expression = READ + '\n(S.surf&&S.surf.kind==' + kind + ')?100:0;';
+            ly.transform.opacity.expression = E(TOPC + '(' + cond + ')?100:0;');
             if (!colorize) return;
-            var COL = READ + '\nS.surf?S.surf.col:value;';
+            var COL = E(TOPC + 'var r=[1,1,1,1]; if(n) r=pcol(tr,"surface"); r;');
             var cp = readOverlay(ly), done = false;
             if (cp) { try { cp.expression = COL; done = true; } catch (eX) {} }
             if (!done) {
                 var ti = parade(ly).property("ADBE Tint") || parade(ly).addProperty("ADBE Tint");
                 ti.property(1).setValue([0, 0, 0, 1]);
-                ti.property(2).expression = READ + '\nS.surf?S.surf.col:[1,1,1,1];';
+                ti.property(2).expression = COL;
                 if (missing) missing.push("SURFACE: không thấy Color Overlay -> dùng Tint (nên import với 'Editable Layer Styles')");
             }
         }
-        rigSurface(P.surf, 0, true);    // mặt thường
-        rigSurface(P.surfY, 1, false);  // vàng
-        rigSurface(P.surfM, 2, false);  // sữa / beige
+        rigSurface(P.surf, 'n&&tcI!=5&&tcI!=13', true);
+        rigSurface(P.surfY, 'n&&tcI==5', false);
+        rigSurface(P.surfM, 'n&&tcI==13', false);
+        // icon "?": hiện theo mức còn ẩn của khối, mờ dần khi lộ màu
         for (k = 0; k < P.icons.length && k < 4; k++) {
-            var ic = P.icons[k];
-            ic.transform.position.expression = READ + '\nvar d=S.icons[' + k + ']; d?[d[0],d[1]]:value;';
-            ic.transform.opacity.expression = READ + '\nvar d=S.icons[' + k + ']; d?d[2]:0;';
+            var ic = P.icons[k], K2 = 'var k=' + (k + 1) + ';\n';
+            ic.transform.position.expression = E(K2 + 'var r=value; if(k<=n){var yy=(L.y[k-1]+L.y[k])/2+42*L.cth*L.sc; var ch=chord(yy,L.Q); r=[ch[0],yy];} r;');
+            ic.transform.opacity.expression = E(K2 + 'var r=0; if(k<=n){var u=L.runs[k-1]; r=Math.max(u.c==HIDDEN?1:0,u.h)*clamp(u.n,0,1)*100;} r;');
             ic.transform.rotation.setValue(0);
         }
     }
@@ -672,7 +672,7 @@
             var rig = out[i].source, done = false;
             for (var q = 0; q < seen.length; q++) if (seen[q] === rig) done = true;
             if (done) continue; seen.push(rig);
-            if (!quiet && (!out[i].property("ADBE Layer Overrides").property(HIDS[0]) || !layerByName(rig, SOLVER_NAME))) {
+            if (!quiet && (!out[i].property("ADBE Layer Overrides").property(HIDS[0]) || layerByName(rig, SOLVER_NAME))) {
                 app.beginUndoGroup("Water Sort: Upgrade rig");
                 try { ensureCtrl(rig); applyRig(rig, findRoot(), null); addWave(rig); } catch (eU) {}
                 app.endUndoGroup();
