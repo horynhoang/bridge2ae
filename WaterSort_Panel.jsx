@@ -9,7 +9,7 @@
 */
 (function (thisObj) {
 
-    var WS_VERSION = "2026.12.21.12";        // tăng số này mỗi bản phát hành
+    var WS_VERSION = "2026.12.21.13";        // tăng số này mỗi bản phát hành
     var WS_SETTINGS = "WaterSortPanel";
     var WS_DEFAULT_SOURCE = "https://raw.githubusercontent.com/horynhoang/bridge2ae/watersort/WaterSort_Panel.jsx";
 
@@ -928,7 +928,7 @@
             try { if (tmp.exists) tmp.remove(); } catch (e0) {}
             var q = '"';
             var url = src + (src.indexOf("?") >= 0 ? "&" : "?") + "nocache=" + new Date().getTime();   // tránh bản cũ trong cache
-            var cmd = ($.os.indexOf("Windows") >= 0 ? "curl.exe" : "/usr/bin/curl") + " -L -s -f -H " + q + "Cache-Control: no-cache" + q + " -o " + q + tmp.fsName + q + " " + q + url + q;
+            var cmd = ($.os.indexOf("Windows") >= 0 ? "curl.exe" : "/usr/bin/curl") + " -L -s -f --connect-timeout 4 --max-time 8 -H " + q + "Cache-Control: no-cache" + q + " -o " + q + tmp.fsName + q + " " + q + url + q;
             try { system.callSystem(cmd); } catch (e1) { return {err: "Không chạy được curl: " + e1.toString()}; }
             if (!tmp.exists) return {err: "Không tải được file từ link (kiểm tra mạng / link tải trực tiếp)."};
             return {text: readText(tmp)};
@@ -1014,8 +1014,8 @@
 
         // ---- thanh trên cùng ----
         var top = row(w);
-        var bRead = top.add("button", undefined, "Đọc"); bRead.helpTip = "Đọc lại giá trị bình đang chọn";
-        var bDiag = top.add("button", undefined, "Kiểm tra"); bDiag.helpTip = "Kiểm tra & sửa lỗi bình đang chọn";
+        var bRead = top.add("button", undefined, "Đọc"); bRead.helpTip = "Đọc lại giá trị bình đang chọn"; bRead.preferredSize = [52, 22];
+        var bDiag = top.add("button", undefined, "Kiểm tra"); bDiag.helpTip = "Kiểm tra & sửa lỗi bình đang chọn"; bDiag.preferredSize = [72, 22];
         var cbAuto = top.add("checkbox", undefined, "Auto-key");
         var cbLive = top.add("checkbox", undefined, "Tự đọc"); cbLive.value = getSetting("liveRead", "1") === "1";
         tip(top, "Đọc: lấy giá trị của bình đang chọn lên panel (panel cũng tự đọc khi rê chuột vào).\nKiểm tra: báo trạng thái 4 tầng, bật lại expression lỗi, gắn lại matte.\nAuto-key: mọi thay đổi đều tạo keyframe tại playhead.\nTự đọc: đọc lại bình mỗi 0.7 giây (tắt khi render / máy chậm).\nChọn nhiều bình: thay đổi áp dụng cho tất cả.");
@@ -1027,15 +1027,33 @@
         // ================= TAB 1: Bình =================
         var pT = box(T1);
         head(pT, "Tầng màu", "Mỗi hàng là 1 tầng (T4 trên cùng, T1 đáy).\n- Màu: màu thật của tầng (Empty = trống).\n- Thanh + số: Fill % (0 = ẩn, 100 = đầy). Chọn màu cho tầng Fill 0 thì tự lên 100.\n- Hidden: che màu bằng dấu ?, tự mở khi các tầng trên đổ hết.\n- ◆: key màu + fill tầng đó.\nTầng trống/Fill 0 bị bỏ, nước tầng trên rơi xuống.");
-        var dd = [], sF = [], eF = [], bKF = [], cH = [], LBL = ["T1", "T2", "T3", "T4"];
+        var dd = [], sF = [], eF = [], bKF = [], cH = [], sw = [], LBL = ["T1", "T2", "T3", "T4"];
+        // hàng tiêu đề cột (để checkbox không cần chữ, không bị cắt)
+        var gh = row(pT);
+        function colLbl(txt, wdt) { var x = gh.add("statictext", undefined, txt); x.preferredSize.width = wdt; return x; }
+        colLbl("", 20); colLbl("Màu", 106); colLbl("Fill %", 98); colLbl("Hidden", 42); colLbl("Key", 24);
         for (var t = 3; t >= 0; t--) {
             var g = row(pT);
             g.add("statictext", undefined, LBL[t]).preferredSize.width = 20;
-            dd[t] = g.add("dropdownlist", undefined, PICK); dd[t].selection = 0; dd[t].preferredSize.width = 92;
-            sF[t] = g.add("slider", undefined, 100, 0, 100); sF[t].preferredSize.width = 70;
+            sw[t] = g.add("panel"); sw[t].preferredSize = [12, 16]; sw[t].margins = 0;   // ô màu
+            dd[t] = g.add("dropdownlist", undefined, PICK); dd[t].selection = 0; dd[t].preferredSize.width = 88;
+            sF[t] = g.add("slider", undefined, 100, 0, 100); sF[t].preferredSize.width = 62;
             eF[t] = g.add("edittext", undefined, "100"); eF[t].characters = 3;
-            cH[t] = g.add("checkbox", undefined, "Hidden");
-            bKF[t] = g.add("button", undefined, "◆"); bKF[t].preferredSize = [24, 20];
+            var hg = g.add("group"); hg.preferredSize.width = 42; hg.alignChildren = ["center", "center"];
+            cH[t] = hg.add("checkbox", undefined, ""); cH[t].helpTip = "Hidden: che màu tầng này bằng dấu ?";
+            bKF[t] = g.add("button", undefined, "◆"); bKF[t].preferredSize = [24, 20]; bKF[t].helpTip = "Key màu + fill tầng này";
+        }
+        // tô ô màu theo màu đang chọn (Empty = trong suốt, Hidden = tối)
+        function paintSwatch(ti) {
+            try {
+                var ci = dd[ti].selection ? dd[ti].selection.index + 1 : 1;
+                var c = ci > 1 ? PAL[ci - 2][0] : null;
+                if (cH[ti].value) c = PAL[PAL.length - 1][0];
+                var gr = sw[ti].graphics;
+                gr.backgroundColor = c ? gr.newBrush(gr.BrushType.SOLID_COLOR, [c[0] / 255, c[1] / 255, c[2] / 255, 1])
+                                       : gr.newBrush(gr.BrushType.SOLID_COLOR, [0.2, 0.2, 0.2, 0.3]);
+                sw[ti].visible = false; sw[ti].visible = true;   // ép vẽ lại
+            } catch (e) {}
         }
         var bKeyAll = pT.add("button", undefined, "◆ Key tất cả (màu, fill, nghiêng, nắp)");
 
@@ -1146,6 +1164,7 @@
         for (t = 0; t < 4; t++) (function (ti) {
             dd[ti].onChange = function () {
                 if (!dd[ti].selection) return;
+                paintSwatch(ti);
                 var ci = dd[ti].selection.index + 1;
                 applyOverride(TIERS[ti], ci, cbAuto.value, true, "Color " + (ti + 1));
                 if (ci > 1) {
@@ -1164,6 +1183,7 @@
             sF[ti].onChange = function () { applyOverride(FILLS[ti], sF[ti].value, cbAuto.value, false, "Fill " + (ti + 1)); autoReveal(); };
             eF[ti].onChange = function () { var v = num(eF[ti].text); if (isNaN(v)) return; v = Math.max(0, Math.min(100, v)); sF[ti].value = v; applyOverride(FILLS[ti], v, cbAuto.value, false, "Fill " + (ti + 1)); autoReveal(); };
             cH[ti].onClick = function () {
+                paintSwatch(ti);
                 applyOverride(HIDS[ti], cH[ti].value ? 1 : 0, cbAuto.value, true, "Hidden " + (ti + 1));
                 var b = getBottles(true);
                 app.beginUndoGroup("Water Sort: Hidden");
@@ -1298,6 +1318,7 @@
                 dd[q].onChange = h;
                 try { sF[q].value = clampN(fills[q], 0, 100, 0); eF[q].text = String(Math.round(clampN(fills[q], 0, 100, 0))); } catch (e2) {}
                 try { cH[q].value = hid[q] > 0.5; } catch (e3) {}
+                paintSwatch(q);
             }
             try { sCap.value = clampN(cap, 0, 100, 0); eCap.text = String(Math.round(clampN(cap, 0, 100, 0))); } catch (e4) {}
             try { var ct = coTier(), cov = hid[ct] > 0.5 ? 100 - rev[ct] : 0; sCO.value = clampN(cov, 0, 100, 0); eCO.text = String(Math.round(clampN(cov, 0, 100, 0))); } catch (e5) {}
@@ -1352,6 +1373,7 @@
         });
 
         w.onResizing = w.onResize = function () { this.layout.resize(); };
+        for (var q0 = 0; q0 < 4; q0++) paintSwatch(q0);
         refresh();   // đọc bình đang chọn ngay khi mở panel
         return w;
     }
