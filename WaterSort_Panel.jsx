@@ -901,7 +901,8 @@
             var tmp = new File(Folder.temp.fsName + "/WaterSort_Panel_update.jsx");
             try { if (tmp.exists) tmp.remove(); } catch (e0) {}
             var q = '"';
-            var cmd = ($.os.indexOf("Windows") >= 0 ? "curl.exe" : "/usr/bin/curl") + " -L -s -f -o " + q + tmp.fsName + q + " " + q + src + q;
+            var url = src + (src.indexOf("?") >= 0 ? "&" : "?") + "nocache=" + new Date().getTime();   // tránh bản cũ trong cache
+            var cmd = ($.os.indexOf("Windows") >= 0 ? "curl.exe" : "/usr/bin/curl") + " -L -s -f -H " + q + "Cache-Control: no-cache" + q + " -o " + q + tmp.fsName + q + " " + q + url + q;
             try { system.callSystem(cmd); } catch (e1) { return {err: "Không chạy được curl: " + e1.toString()}; }
             if (!tmp.exists) return {err: "Không tải được file từ link (kiểm tra mạng / link tải trực tiếp)."};
             return {text: readText(tmp)};
