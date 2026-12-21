@@ -9,7 +9,7 @@
 */
 (function (thisObj) {
 
-    var WS_VERSION = "2026.12.21.5";        // tăng số này mỗi bản phát hành
+    var WS_VERSION = "2026.12.21.6";        // tăng số này mỗi bản phát hành
     var WS_SETTINGS = "WaterSortPanel";
     var WS_DEFAULT_SOURCE = "https://raw.githubusercontent.com/horynhoang/bridge2ae/watersort/WaterSort_Panel.jsx";
 
@@ -635,13 +635,35 @@
     // ======================================================================
     // điều khiển bình đang chọn
     // ======================================================================
-    function getBottles(quiet) {
-        var c = app.project.activeItem, out = [];
-        if (!(c instanceof CompItem)) { if (!quiet) alert("Mở comp chứa các bình (vd WATER_SORT_LAYOUT)."); return {comp: null, list: out}; }
+    // các layer bình đang được chọn trong 1 comp
+    function selBottles(c) {
+        var out = [];
+        if (!(c instanceof CompItem)) return out;
         var sel = c.selectedLayers;
         for (var i = 0; i < sel.length; i++) {
             var ov = sel[i].property("ADBE Layer Overrides");
             if (ov && ov.property("Tilt")) out.push(sel[i]);
+        }
+        return out;
+    }
+    // Khi bấm vào panel, AE có thể không còn coi comp chính là activeItem -> dùng comp lần trước, rồi tìm comp có bình đang chọn
+    function getBottles(quiet) {
+        var proj = app.project, c = proj.activeItem, out = selBottles(c), i;
+        if (!out.length && $.global.__wsLastComp) {
+            try { var lc = $.global.__wsLastComp; if (lc && lc.numLayers >= 0) { var o2 = selBottles(lc); if (o2.length) { c = lc; out = o2; } } } catch (eL) { $.global.__wsLastComp = null; }
+        }
+        if (!out.length) {
+            for (i = 1; i <= proj.numItems; i++) {
+                var it = proj.item(i);
+                if (!(it instanceof CompItem) || it.selectedLayers.length === 0) continue;
+                var o3 = selBottles(it);
+                if (o3.length) { c = it; out = o3; break; }
+            }
+        }
+        if (out.length) $.global.__wsLastComp = c;
+        if (!(c instanceof CompItem)) {
+            if (!quiet) alert("Chọn 1 hoặc nhiều layer bình (instance của BOTTLE_RIG) trong timeline.");
+            return {comp: null, list: []};
         }
         if (!out.length && !quiet) alert("Chọn 1 hoặc nhiều layer bình (instance của BOTTLE_RIG) trong timeline.");
         // rig cũ chưa có điều khiển Ẩn/Lộ màu -> tự nâng cấp 1 lần
@@ -1250,7 +1272,6 @@
         $.global.__wsPoll = function () {
             try {
                 if (!cbLive.value || !w.visible) { stopLive(); return; }
-                if (!(app.project && app.project.activeItem instanceof CompItem)) return;
                 readUI(true);
             } catch (eP) { stopLive(); try { cbLive.value = false; } catch (eQ) {} }
         };
