@@ -9,11 +9,11 @@
 */
 (function (thisObj) {
 
-    var WS_VERSION = "2026.12.21.10";        // tăng số này mỗi bản phát hành
+    var WS_VERSION = "2026.12.21.11";        // tăng số này mỗi bản phát hành
     var WS_SETTINGS = "WaterSortPanel";
     var WS_DEFAULT_SOURCE = "https://raw.githubusercontent.com/horynhoang/bridge2ae/watersort/WaterSort_Panel.jsx";
 
-    var LIB = "var C=thisComp.layer(\"CTRL\"), P=thisComp.layer(\"PIVOT\"), PAL=thisComp.layer(\"PALETTE\");\nfunction gv(n){return C.effect(n)(1).value;}\nfunction gs(n,d){try{return C.effect(n)(1).value;}catch(e){return d;}}\n// m\u00e0u c\u1ee7a 1 kh\u1ed1i: tr\u1ed9n gi\u1eefa m\u00e0u th\u1eadt v\u00e0 m\u00e0u Hidden theo m\u1ee9c \u0111ang \u1ea9n h (1 = \u1ea9n h\u1eb3n)\nfunction pcol(run,kind){var a=PAL.effect(NAMES[run.c-1]+\" \"+kind)(\"Color\").value;if(run.h<=0.0005)return a;\n var b=PAL.effect(\"Hidden \"+kind)(\"Color\").value,h=run.h;return [a[0]+(b[0]-a[0])*h,a[1]+(b[1]-a[1])*h,a[2]+(b[2]-a[2])*h,1];}\nvar NAMES=[\"Empty\",\"Red\",\"Blue\",\"Green\",\"Yellow\",\"Cyan\",\"Purple\",\"Pink\",\"Orange\",\"Dark Green\",\"Magenta\",\"Brown\",\"Beige\",\"Turquoise\",\"Indigo\",\"Blue Gray\",\"Neon Green\",\"Hidden\"];\nvar HIDDEN=18, XL=-119.5, XR=119.5, TOP=-253.5, BC=253.5, RY=45, BASEW=239;\nfunction tc(p){return P.toComp(p);}\nfunction depth(A,w,h,th){var s=Math.abs(Math.sin(th)),c=Math.abs(Math.cos(th));\n if(s<1e-4)return A/w; if(c<1e-4)return A/h;\n var a=w*s,b=h*c,m=Math.min(a,b),M=Math.max(a,b),k=1/(s*c),Lm=m*k,tot=w*h; A=clamp(A,0,tot);\n var A1=k*m*m/2; if(A<=A1)return Math.sqrt(2*A/k); if(A<=A1+Lm*(M-m))return m+(A-A1)/Lm;\n return (a+b)-Math.sqrt(Math.max(0,2*(tot-A)/k));}\nfunction chord(y,Q){var xs=[],i,a,b;\n for(i=0;i<4;i++){a=Q[i];b=Q[(i+1)%4];\n  if((a[1]-y)*(b[1]-y)<=0&&Math.abs(b[1]-a[1])>1e-6)xs.push(a[0]+(b[0]-a[0])*(y-a[1])/(b[1]-a[1]));}\n if(xs.length<2){xs=[];var W=[[Q[0],Q[3]],[Q[1],Q[2]]];\n  for(i=0;i<2;i++){a=W[i][0];b=W[i][1];if(Math.abs(b[1]-a[1])>1e-6)xs.push(a[0]+(b[0]-a[0])*(y-a[1])/(b[1]-a[1]));}\n  if(xs.length<2)return [(Q[0][0]+Q[1][0])/2,0];}\n var mn=Math.min.apply(null,xs),mx=Math.max.apply(null,xs);return [(mn+mx)/2,mx-mn];}\nfunction liquid(){\n var t=[gv(\"Tier 1 (Bottom)\"),gv(\"Tier 2\"),gv(\"Tier 3\"),gv(\"Tier 4 (Top)\")],merge=gv(\"Merge Same Colors\"),runs=[],i;\n var f=[gv(\"Tier 1 Fill %\"),gv(\"Tier 2 Fill %\"),gv(\"Tier 3 Fill %\"),gv(\"Tier 4 Fill %\")];\n for(i=0;i<4;i++){var c=Math.round(t[i]),fi=clamp(f[i],0,100)/100;if(c<=1||fi<=0.001)continue;\n  var h=(c==HIDDEN)?1:(gs(\"Tier \"+(i+1)+\" Hidden\",0)?1-clamp(gs(\"Tier \"+(i+1)+\" Reveal %\",0),0,100)/100:0);\n  var r=runs.length?runs[runs.length-1]:null;\n  if(r&&merge&&r.c==c&&c!=HIDDEN&&h<0.001&&r.h<0.001)r.n+=fi;else runs.push({c:c,n:fi,h:h});}\n var tierH=gv(\"Tier Height\");\n var Q=[tc([XL,BC]),tc([XR,BC]),tc([XR,TOP]),tc([XL,TOP])];\n var w=length(Q[0],Q[1]),h=length(Q[0],Q[3]),sc=w/(XR-XL);\n var th=Math.atan2(Q[1][1]-Q[0][1],Q[1][0]-Q[0][0]);\n var low=Math.max(Q[0][1],Q[1][1],Q[2][1],Q[3][1]),cth=Math.abs(Math.cos(th)),Lfull=w/Math.max(cth,0.05);\n var y=[low],cum=0;\n for(i=0;i<runs.length;i++){cum+=w*runs[i].n*tierH*sc;y.push(low-depth(cum,w,h,th));}\n var cx=[],L=[],ry=[];\n for(i=0;i<y.length;i++){var ch=chord(y[i]-(i==0?0.01:0),Q);cx.push(ch[0]);L.push(ch[1]);ry.push(RY*sc*clamp(ch[1]/Lfull,0,1));}\n return {runs:runs,y:y,cx:cx,L:L,ry:ry,Q:Q,sc:sc,cth:cth,low:low,W:(w+h)*4,mx:(Q[0][0]+Q[2][0])/2};}\nvar L=liquid(),n=L.runs.length;\n";
+    var LIB = "var C=thisComp.layer(\"CTRL\"), P=thisComp.layer(\"PIVOT\"), PAL=thisComp.layer(\"PALETTE\");\nfunction gv(n){return C.effect(n)(1).value;}\nfunction gs(n,d){try{return C.effect(n)(1).value;}catch(e){return d;}}\n// m\u00e0u c\u1ee7a 1 kh\u1ed1i: tr\u1ed9n gi\u1eefa m\u00e0u th\u1eadt v\u00e0 m\u00e0u Hidden theo m\u1ee9c \u0111ang \u1ea9n h (1 = \u1ea9n h\u1eb3n)\nfunction pcol(run,kind){var a=PAL.effect(NAMES[run.c-1]+\" \"+kind)(\"Color\").value;if(run.h<=0.0005)return a;\n var b=PAL.effect(\"Hidden \"+kind)(\"Color\").value,h=run.h;return [a[0]+(b[0]-a[0])*h,a[1]+(b[1]-a[1])*h,a[2]+(b[2]-a[2])*h,1];}\nvar NAMES=[\"Empty\",\"Red\",\"Blue\",\"Green\",\"Yellow\",\"Cyan\",\"Purple\",\"Pink\",\"Orange\",\"Dark Green\",\"Magenta\",\"Brown\",\"Beige\",\"Turquoise\",\"Indigo\",\"Blue Gray\",\"Neon Green\",\"Hidden\"];\nvar HIDDEN=18, XL=-119.5, XR=119.5, TOP=-253.5, BC=253.5, RY=45, BASEW=239;\nfunction tc(p){return P.toComp(p);}\nfunction depth(A,w,h,th){var s=Math.abs(Math.sin(th)),c=Math.abs(Math.cos(th));\n if(s<1e-4)return A/w; if(c<1e-4)return A/h;\n var a=w*s,b=h*c,m=Math.min(a,b),M=Math.max(a,b),k=1/(s*c),Lm=m*k,tot=w*h; A=clamp(A,0,tot);\n var A1=k*m*m/2; if(A<=A1)return Math.sqrt(2*A/k); if(A<=A1+Lm*(M-m))return m+(A-A1)/Lm;\n return (a+b)-Math.sqrt(Math.max(0,2*(tot-A)/k));}\nfunction chord(y,Q){var xs=[],i,a,b;\n for(i=0;i<4;i++){a=Q[i];b=Q[(i+1)%4];\n  if((a[1]-y)*(b[1]-y)<=0&&Math.abs(b[1]-a[1])>1e-6)xs.push(a[0]+(b[0]-a[0])*(y-a[1])/(b[1]-a[1]));}\n if(xs.length<2){xs=[];var W=[[Q[0],Q[3]],[Q[1],Q[2]]];\n  for(i=0;i<2;i++){a=W[i][0];b=W[i][1];if(Math.abs(b[1]-a[1])>1e-6)xs.push(a[0]+(b[0]-a[0])*(y-a[1])/(b[1]-a[1]));}\n  if(xs.length<2)return [(Q[0][0]+Q[1][0])/2,0];}\n var mn=Math.min.apply(null,xs),mx=Math.max.apply(null,xs);return [(mn+mx)/2,mx-mn];}\nfunction liquid(){\n var t=[gv(\"Tier 1 (Bottom)\"),gv(\"Tier 2\"),gv(\"Tier 3\"),gv(\"Tier 4 (Top)\")],merge=gv(\"Merge Same Colors\"),runs=[],i;\n var f=[gv(\"Tier 1 Fill %\"),gv(\"Tier 2 Fill %\"),gv(\"Tier 3 Fill %\"),gv(\"Tier 4 Fill %\")];\n for(i=0;i<4;i++){var c=Math.round(t[i]),fi=clamp(f[i],0,100)/100;if(c<=1||fi<=0.001)continue;\n  var h=(c==HIDDEN)?1:(gs(\"Tier \"+(i+1)+\" Hidden\",0)?1-clamp(gs(\"Tier \"+(i+1)+\" Reveal %\",0),0,100)/100:0);\n  var r=runs.length?runs[runs.length-1]:null;\n  if(r&&merge&&r.c==c&&c!=HIDDEN&&h<0.001&&r.h<0.001)r.n+=fi;else runs.push({c:c,n:fi,h:h});}\n var tierH=gv(\"Tier Height\");\n var Q=[tc([XL,BC]),tc([XR,BC]),tc([XR,TOP]),tc([XL,TOP])];\n var w=length(Q[0],Q[1]),h=length(Q[0],Q[3]),sc=w/(XR-XL);\n var th=Math.atan2(Q[1][1]-Q[0][1],Q[1][0]-Q[0][0]);\n var low=Math.max(Q[0][1],Q[1][1],Q[2][1],Q[3][1]),cth=Math.abs(Math.cos(th)),Lfull=w/Math.max(cth,0.05);\n var y=[low],cum=0;\n for(i=0;i<runs.length;i++){cum+=w*runs[i].n*tierH*sc;y.push(low-depth(cum,w,h,th));}\n var cx=[],L=[],ry=[],mx0=(Q[0][0]+Q[2][0])/2;\n for(i=0;i<y.length;i++){var ch=chord(y[i]-(i==0?0.01:0),Q);cx.push(ch[0]);L.push(ch[1]);ry.push(RY*sc*clamp(ch[1]/Lfull,0,1));}\n // ch\u1eb7n NaN/Infinity (AE t\u1eaft expression n\u1ebfu k\u1ebft qu\u1ea3 kh\u00f4ng ph\u1ea3i s\u1ed1)\n function F(v,d){return (typeof v==\"number\"&&isFinite(v))?v:d;}\n for(i=0;i<y.length;i++){y[i]=F(y[i],low);cx[i]=F(cx[i],mx0);L[i]=F(L[i],0);ry[i]=F(ry[i],0);}\n return {runs:runs,y:y,cx:cx,L:L,ry:ry,Q:Q,sc:sc,cth:cth,low:low,W:(w+h)*4,mx:(Q[0][0]+Q[2][0])/2};}\nvar L=liquid(),n=L.runs.length;\n";
     var SOLVER_NAME = "_SOLVER";   // chỉ để dọn layer cũ
 
     var NAMES = ["Empty", "Red", "Blue", "Green", "Yellow", "Cyan", "Purple", "Pink", "Orange", "Dark Green",
@@ -231,6 +231,9 @@
             ic.transform.opacity.expression = E(K2 + 'var r=0; if(k<=n){var u=L.runs[k-1]; r=Math.max(u.c==HIDDEN?1:0,u.h)*clamp(u.n,0,1)*100;} r;');
             ic.transform.rotation.setValue(0);
         }
+        // AE tắt expression từng bị lỗi -> bật lại sau khi gắn mới
+        try { eachExpr(rig, function (pr) { if (!pr.expressionEnabled) pr.expressionEnabled = true; }); } catch (eE) {}
+
     }
 
     // ======================================================================
@@ -750,7 +753,15 @@
     }
 
     // ---------- Hidden: lộ màu ----------
-    var STATUS = function (t) {};   // panel gán lại để hiện thông báo
+    var STATUS = function (t) {};
+    // số an toàn: bool -> 0/1, NaN/Infinity/mảng lỗi -> giá trị mặc định
+    function fnum(v, d) {
+        if (v === true) return 1; if (v === false) return 0;
+        if (v instanceof Array) v = v[0];
+        var x = Number(v);
+        return (isFinite(x)) ? x : d;
+    }
+    function clampN(v, a, b, d) { var x = fnum(v, d); return x < a ? a : (x > b ? b : x); }   // panel gán lại để hiện thông báo
     var REVEAL = {delay: 4, dur: 18, ease: 1};   // ease: 0 đều, 1 êm, 2 nhanh→chậm, 3 chậm→nhanh
     var AUTO_REVEAL = {on: true};   // frame, chỉnh trên panel
     function exposedTop(ov, t) {          // tầng cao nhất còn nước tại t (-1 nếu rỗng)
@@ -1271,35 +1282,40 @@
             var b = getBottles(quiet);
             if (!b.list.length) { if (quiet && lastSig !== "none") { info.text = "Chưa chọn bình nào."; lastSig = "none"; } return; }
             var L0 = b.list[0], ov = L0.property("ADBE Layer Overrides"), t0 = b.comp.time, q;
-            function val(n, d) { var p = ov.property(n); return p ? p.valueAtTime(t0, false) : d; }
+            function val(n, d) { try { var p = ov.property(n); return p ? fnum(p.valueAtTime(t0, false), d) : d; } catch (e) { return d; } }
             var cols = [], fills = [], hid = [], rev = [];
             for (q = 0; q < 4; q++) { cols[q] = Math.round(val(TIERS[q], 1)); fills[q] = val(FILLS[q], 0); hid[q] = val(HIDS[q], 0); rev[q] = val(REVS[q], 100); }
+            var bad = [];   // giá trị không đọc được -> báo
+            for (q = 0; q < 4; q++) { var pp = ov.property(TIERS[q]); if (!pp) bad.push(TIERS[q]); }
             var rot = val("Tilt", 0), cap = val("Cap %", 0);
-            var sig = b.comp.id + "|" + L0.index + "|" + b.list.length + "|" + t0 + "|" + cols + "|" + fills + "|" + hid + "|" + rev + "|" + rot + "|" + cap;
+            var sig = [String(b.comp.name), String(L0.index), String(b.list.length), String(Math.round(fnum(t0, 0) * 1000)),
+                       cols.join(","), fills.join(","), hid.join(","), rev.join(","), String(rot), String(cap)].join("|");
             if (quiet && sig === lastSig) return;
             lastSig = sig;
             for (q = 0; q < 4; q++) {
                 var h = dd[q].onChange; dd[q].onChange = null;
-                if (cols[q] >= 1 && cols[q] <= PICK.length) dd[q].selection = cols[q] - 1; else dd[q].selection = null;
+                try { if (cols[q] >= 1 && cols[q] <= PICK.length) dd[q].selection = cols[q] - 1; else dd[q].selection = null; } catch (e1) {}
                 dd[q].onChange = h;
-                sF[q].value = Math.max(0, Math.min(100, fills[q])); eF[q].text = Math.round(fills[q]);
-                cH[q].value = hid[q] > 0.5;
+                try { sF[q].value = clampN(fills[q], 0, 100, 0); eF[q].text = String(Math.round(clampN(fills[q], 0, 100, 0))); } catch (e2) {}
+                try { cH[q].value = hid[q] > 0.5; } catch (e3) {}
             }
-            sCap.value = Math.max(0, Math.min(100, cap)); eCap.text = Math.round(cap);
-            var ct = coTier(), cov = hid[ct] > 0.5 ? 100 - rev[ct] : 0;
-            sCO.value = Math.max(0, Math.min(100, cov)); eCO.text = Math.round(cov);
-            sRot.value = Math.max(-180, Math.min(180, rot)); eRot.text = Math.round(rot * 10) / 10;
-            if (ov.property("Wave Auto")) {
-                cbWA.value = val("Wave Auto", 1) > 0.5;
-                var wm = val("Wave Manual %", 0); sWM.value = Math.max(0, Math.min(100, wm)); eWM.text = Math.round(wm);
-                for (var k4 = 0; k4 < WF.length; k4++) eW[k4].text = Math.round(val(WF[k4][0], 0) * 100) / 100;
-            }
+            try { sCap.value = clampN(cap, 0, 100, 0); eCap.text = String(Math.round(clampN(cap, 0, 100, 0))); } catch (e4) {}
+            try { var ct = coTier(), cov = hid[ct] > 0.5 ? 100 - rev[ct] : 0; sCO.value = clampN(cov, 0, 100, 0); eCO.text = String(Math.round(clampN(cov, 0, 100, 0))); } catch (e5) {}
+            try { sRot.value = clampN(rot, -180, 180, 0); eRot.text = String(Math.round(fnum(rot, 0) * 10) / 10); } catch (e6) {}
+            try {
+                if (ov.property("Wave Auto")) {
+                    cbWA.value = val("Wave Auto", 1) > 0.5;
+                    var wm = clampN(val("Wave Manual %", 0), 0, 100, 0); sWM.value = wm; eWM.text = String(Math.round(wm));
+                    for (var k4 = 0; k4 < WF.length; k4++) eW[k4].text = String(Math.round(val(WF[k4][0], 0) * 100) / 100);
+                }
+            } catch (e7) {}
             var vis = [];
             for (q = 0; q < 4; q++) if (cols[q] > 1 && fills[q] > 0.1) {
                 var hq = hid[q] > 0.5 ? 100 - rev[q] : 0;
                 vis.push((hq > 0.5 ? "?" : "") + NAMES[cols[q] - 1] + (hq > 0.5 && hq < 99.5 ? "(" + Math.round(100 - hq) + "%)" : "") + (fills[q] < 99.5 ? " " + Math.round(fills[q]) + "%" : ""));
             }
             var oldH = []; for (q = 0; q < 4; q++) if (cols[q] === NAMES.length) oldH.push("T" + (q + 1));
+            if (bad.length) vis.push("! thiếu: " + bad.join(", "));
             info.text = L0.name + (b.list.length > 1 ? " (+" + (b.list.length - 1) + ")" : "") + ": " + (vis.length ? vis.join(" | ") : "rỗng") +
                         (oldH.length ? "\n! " + oldH.join(",") + " dùng 'Hidden' cũ: chọn màu thật + tích Hidden." : "");
         }
