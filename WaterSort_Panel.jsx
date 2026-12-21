@@ -9,7 +9,7 @@
 */
 (function (thisObj) {
 
-    var WS_VERSION = "2026.12.21.11";        // tăng số này mỗi bản phát hành
+    var WS_VERSION = "2026.12.21.12";        // tăng số này mỗi bản phát hành
     var WS_SETTINGS = "WaterSortPanel";
     var WS_DEFAULT_SOURCE = "https://raw.githubusercontent.com/horynhoang/bridge2ae/watersort/WaterSort_Panel.jsx";
 
@@ -1268,7 +1268,7 @@
         bBuild.onClick = function () { build(Math.max(1, parseInt(eC.text, 10) || 9), Math.max(1, parseInt(eR.text, 10) || 7), cbR.value, num(eGX.text), num(eGY.text)); };
         bRelay.onClick = function () { relayout(Math.max(1, parseInt(eC.text, 10) || 9), num(eGX.text), num(eGY.text)); };
         bFix.onClick = fixOld;
-        bDiag.onClick = diagnose;
+        bDiag.onClick = function () { diagnose(); refresh(); };
 
         eUS.onChange = function () { setSetting("updateSource", eUS.text); };
         bUB.onClick = function () { var f = File.openDialog("Chọn file WaterSort_Panel.jsx bản mới nhất", "*.jsx"); if (f) { eUS.text = f.fsName; setSetting("updateSource", f.fsName); } };
@@ -1330,7 +1330,7 @@
         stopLive();
         $.global.__wsPoll = function () {
             try {
-                if (!cbLive.value || !w.visible) { stopLive(); return; }
+                if (!cbLive.value) { stopLive(); return; }   // (không dùng w.visible: panel dock luôn báo false)
                 readUI(true);
             } catch (eP) { stopLive(); try { cbLive.value = false; } catch (eQ) {} }
         };
