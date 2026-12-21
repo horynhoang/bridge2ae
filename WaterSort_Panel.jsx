@@ -9,7 +9,7 @@
 */
 (function (thisObj) {
 
-    var WS_VERSION = "2026.12.21.9";        // tăng số này mỗi bản phát hành
+    var WS_VERSION = "2026.12.21.10";        // tăng số này mỗi bản phát hành
     var WS_SETTINGS = "WaterSortPanel";
     var WS_DEFAULT_SOURCE = "https://raw.githubusercontent.com/horynhoang/bridge2ae/watersort/WaterSort_Panel.jsx";
 
@@ -1006,7 +1006,7 @@
         var bRead = top.add("button", undefined, "Đọc"); bRead.helpTip = "Đọc lại giá trị bình đang chọn";
         var bDiag = top.add("button", undefined, "Kiểm tra"); bDiag.helpTip = "Kiểm tra & sửa lỗi bình đang chọn";
         var cbAuto = top.add("checkbox", undefined, "Auto-key");
-        var cbLive = top.add("checkbox", undefined, "Tự đọc");
+        var cbLive = top.add("checkbox", undefined, "Tự đọc"); cbLive.value = getSetting("liveRead", "1") === "1";
         tip(top, "Đọc: lấy giá trị của bình đang chọn lên panel (panel cũng tự đọc khi rê chuột vào).\nKiểm tra: báo trạng thái 4 tầng, bật lại expression lỗi, gắn lại matte.\nAuto-key: mọi thay đổi đều tạo keyframe tại playhead.\nTự đọc: đọc lại bình mỗi 0.7 giây (tắt khi render / máy chậm).\nChọn nhiều bình: thay đổi áp dụng cho tất cả.");
 
         var tp = w.add("tabbedpanel"); tp.alignChildren = ["fill", "top"]; tp.margins = [4, 6, 4, 4];
@@ -1304,7 +1304,10 @@
                         (oldH.length ? "\n! " + oldH.join(",") + " dùng 'Hidden' cũ: chọn màu thật + tích Hidden." : "");
         }
         function refresh() { lastSig = ""; try { readUI(true); } catch (e) {} }
-        bRead.onClick = function () { lastSig = ""; readUI(false); };
+        bRead.onClick = function () {
+            lastSig = "";
+            try { readUI(false); } catch (e) { alert("Không đọc được bình: " + e.toString() + (e.line ? " (dòng " + e.line + ")" : "")); }
+        };
 
         // Tự đọc (tuỳ chọn) - tự dừng khi panel đóng hoặc gặp lỗi
         function stopLive() { try { if ($.global.__wsTask) app.cancelTask($.global.__wsTask); } catch (eT) {} $.global.__wsTask = null; }
@@ -1315,10 +1318,14 @@
                 readUI(true);
             } catch (eP) { stopLive(); try { cbLive.value = false; } catch (eQ) {} }
         };
-        cbLive.onClick = function () {
-            stopLive();
-            if (cbLive.value) { $.global.__wsTask = app.scheduleTask("$.global.__wsPoll()", 700, true); refresh(); }
-        };
+        function startLive() { stopLive(); if (cbLive.value) $.global.__wsTask = app.scheduleTask("$.global.__wsPoll()", 1000, true); }
+        cbLive.onClick = function () { setSetting("liveRead", cbLive.value ? "1" : "0"); startLive(); refresh(); };
+        startLive();
+        // đọc lại khi đổi tab / bấm vào panel / panel được kích hoạt
+        function soft() { try { readUI(true); } catch (e) {} }   // chỉ cập nhật khi bình/giá trị đã đổi
+        tp.onChange = soft;
+        try { w.addEventListener("mousedown", soft, true); } catch (eD) {}
+        try { w.onActivate = soft; } catch (eA) {}
         // rê chuột vào panel -> đọc lại (tối đa 1 lần / giây)
         var lastHover = 0;
         w.addEventListener("mouseover", function () {
@@ -1329,6 +1336,7 @@
         });
 
         w.onResizing = w.onResize = function () { this.layout.resize(); };
+        refresh();   // đọc bình đang chọn ngay khi mở panel
         return w;
     }
 
