@@ -9,7 +9,7 @@
 */
 (function (thisObj) {
 
-    var WS_VERSION = "2026.12.21.7";        // tăng số này mỗi bản phát hành
+    var WS_VERSION = "2026.12.21.8";        // tăng số này mỗi bản phát hành
     var WS_SETTINGS = "WaterSortPanel";
     var WS_DEFAULT_SOURCE = "https://raw.githubusercontent.com/horynhoang/bridge2ae/watersort/WaterSort_Panel.jsx";
 
@@ -751,7 +751,7 @@
 
     // ---------- Hidden: lộ màu ----------
     var STATUS = function (t) {};   // panel gán lại để hiện thông báo
-    var REVEAL = {delay: 4, dur: 18};
+    var REVEAL = {delay: 4, dur: 18, ease: 1};   // ease: 0 đều, 1 êm, 2 nhanh→chậm, 3 chậm→nhanh
     var AUTO_REVEAL = {on: true};   // frame, chỉnh trên panel
     function exposedTop(ov, t) {          // tầng cao nhất còn nước tại t (-1 nếu rỗng)
         for (var k = 3; k >= 0; k--) {
@@ -767,7 +767,22 @@
         var rp = ov.property(REVS[k]), t0 = t + REVEAL.delay * fd, t1 = t0 + Math.max(1, REVEAL.dur) * fd;
         setProp(rp, 0, t0, true, false);
         setProp(rp, 100, t1, true, false);
-        try { for (var q = 1; q <= rp.numKeys; q++) rp.setTemporalEaseAtKey(q, [new KeyframeEase(0, 40)], [new KeyframeEase(0, 40)]); } catch (e) {}
+        shapeFade(rp, rp.nearestKeyIndex(t0), rp.nearestKeyIndex(t1));
+    }
+    // kiểu mờ dần giữa 2 key: đều / êm / nhanh→chậm / chậm→nhanh
+    function shapeFade(rp, a, b) {
+        try {
+            if (REVEAL.ease === 0) {
+                rp.setInterpolationTypeAtKey(a, KeyframeInterpolationType.LINEAR, KeyframeInterpolationType.LINEAR);
+                rp.setInterpolationTypeAtKey(b, KeyframeInterpolationType.LINEAR, KeyframeInterpolationType.LINEAR);
+                return;
+            }
+            var outA = [10, 75, 10, 85][REVEAL.ease], inB = [10, 75, 85, 10][REVEAL.ease];
+            rp.setInterpolationTypeAtKey(a, KeyframeInterpolationType.BEZIER, KeyframeInterpolationType.BEZIER);
+            rp.setInterpolationTypeAtKey(b, KeyframeInterpolationType.BEZIER, KeyframeInterpolationType.BEZIER);
+            rp.setTemporalEaseAtKey(a, rp.keyInTemporalEase(a), [new KeyframeEase(0, outA)]);
+            rp.setTemporalEaseAtKey(b, [new KeyframeEase(0, inB)], rp.keyOutTemporalEase(b));
+        } catch (e) {}
     }
     // Quét keyframe Fill của bình: mỗi khi 1 tầng Hidden trở thành tầng trên cùng -> tạo key lộ màu
     function bakeReveal(L, comp) {
@@ -1044,12 +1059,21 @@
         var bCapOff = gC2.add("button", undefined, "Mở nắp");
 
         var pV = box(T2);
-        head(pV, "Màn che (?)", "Tầng có tích 'Che' hiện dấu ?. Khi các tầng trên đổ hết (Empty / Fill 0) màn che mở dần ra màu thật.\nTrễ / Lộ: số frame chờ và thời gian mở.\nTự động: mỗi lần chỉnh trên panel thì tính lại key mở (ghi đè key chỉnh tay - tắt nếu muốn kéo key Tier k Reveal %).\nTạo key: dùng khi bạn tự key Fill ngoài panel.\nLộ ngay: mở tầng che trên cùng tại playhead.");
+        head(pV, "Màn che (?)", "Tầng có tích 'Che' hiện dấu ? trên lớp màu tối. Khi các tầng trên đổ hết (Empty / Fill 0) lớp che mờ dần (opacity giảm) để lộ màu thật, dấu ? cũng mờ theo.\nTrễ: số frame chờ trước khi mờ. Mờ dần: thời gian mờ (frame) = tốc độ.\nKiểu: Đều / Êm / Nhanh→chậm / Chậm→nhanh.\nĐộ che %: chỉnh tay độ che của 1 tầng (100 = che hẳn, 0 = mất che), ◆ để key.\nTự động: mỗi lần chỉnh trên panel thì tính lại key mở (ghi đè key chỉnh tay - tắt nếu muốn kéo key Tier k Reveal %).\nTạo key: dùng khi bạn tự key Fill ngoài panel.\nLộ ngay: mở tầng che trên cùng tại playhead.");
         var gV1 = row(pV);
         var cbRv = gV1.add("checkbox", undefined, "Tự động"); cbRv.value = true;
         gV1.add("statictext", undefined, "Trễ"); var eRD = gV1.add("edittext", undefined, "4"); eRD.characters = 3;
-        gV1.add("statictext", undefined, "Lộ"); var eRT = gV1.add("edittext", undefined, "18"); eRT.characters = 3;
+        gV1.add("statictext", undefined, "Mờ dần"); var eRT = gV1.add("edittext", undefined, "18"); eRT.characters = 3;
         gV1.add("statictext", undefined, "f");
+        var gV0 = row(pV);
+        gV0.add("statictext", undefined, "Kiểu");
+        var ddEase = gV0.add("dropdownlist", undefined, ["Đều", "Êm", "Nhanh→chậm", "Chậm→nhanh"]); ddEase.selection = 1;
+        var gV3 = row(pV);
+        gV3.add("statictext", undefined, "Độ che");
+        var ddCT = gV3.add("dropdownlist", undefined, ["T4", "T3", "T2", "T1"]); ddCT.selection = 0;
+        var sCO = gV3.add("slider", undefined, 100, 0, 100); sCO.preferredSize.width = 80;
+        var eCO = gV3.add("edittext", undefined, "100"); eCO.characters = 3;
+        var bKCO = gV3.add("button", undefined, "◆"); bKCO.preferredSize = [24, 20];
         var gV2 = row(pV);
         var bBake = gV2.add("button", undefined, "Tạo key theo timeline");
         var bRvNow = gV2.add("button", undefined, "Lộ ngay");
@@ -1174,9 +1198,22 @@
         function syncReveal() {
             REVEAL.delay = Math.max(0, num(eRD.text) || 0);
             REVEAL.dur = Math.max(1, num(eRT.text) || 18);
+            REVEAL.ease = ddEase.selection ? ddEase.selection.index : 1;
             AUTO_REVEAL.on = cbRv.value;
         }
-        eRD.onChange = eRT.onChange = function () { syncReveal(); autoReveal(); };
+        eRD.onChange = eRT.onChange = ddEase.onChange = function () { syncReveal(); autoReveal(); };
+        // Độ che % (= 100 - Reveal %) của tầng chọn
+        function coTier() { return 3 - (ddCT.selection ? ddCT.selection.index : 0); }
+        function setCover(v, key) {
+            var k = coTier();
+            if (v > 0 && !cH[k].value) { applyOverride(HIDS[k], 1, false, true, "Hidden " + (k + 1)); cH[k].value = true; }   // bật Che nếu chưa bật
+            applyOverride(REVS[k], 100 - Math.max(0, Math.min(100, v)), key, false, "Cover");
+        }
+        sCO.onChanging = function () { eCO.text = Math.round(sCO.value); };
+        sCO.onChange = function () { setCover(sCO.value, cbAuto.value); };
+        eCO.onChange = function () { var v = num(eCO.text); if (isNaN(v)) return; sCO.value = Math.max(0, Math.min(100, v)); setCover(v, cbAuto.value); };
+        bKCO.onClick = function () { setCover(num(eCO.text) || 0, true); };
+        ddCT.onChange = function () { lastSig = ""; try { readUI(true); } catch (e) {} };
         cbRv.onClick = syncReveal;
         bBake.onClick = function () {
             syncReveal();
@@ -1249,6 +1286,8 @@
                 cH[q].value = hid[q] > 0.5;
             }
             sCap.value = Math.max(0, Math.min(100, cap)); eCap.text = Math.round(cap);
+            var ct = coTier(), cov = hid[ct] > 0.5 ? 100 - rev[ct] : 0;
+            sCO.value = Math.max(0, Math.min(100, cov)); eCO.text = Math.round(cov);
             sRot.value = Math.max(-180, Math.min(180, rot)); eRot.text = Math.round(rot * 10) / 10;
             if (ov.property("Wave Auto")) {
                 cbWA.value = val("Wave Auto", 1) > 0.5;
