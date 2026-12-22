@@ -9,7 +9,7 @@
 */
 (function (thisObj) {
 
-    var WS_VERSION = "2026.12.21.14";        // tăng số này mỗi bản phát hành
+    var WS_VERSION = "2026.12.22.1";        // tăng số này mỗi bản phát hành
     var WS_SETTINGS = "WaterSortPanel";
     var WS_DEFAULT_SOURCE = "https://raw.githubusercontent.com/horynhoang/bridge2ae/watersort/WaterSort_Panel.jsx";
 
@@ -136,10 +136,13 @@
         var need = [], k;
         for (k = 0; k < 4; k++) { need.push([FILLS[k], "slider", 100]); need.push([HIDS[k], "check", 0]); need.push([REVS[k], "slider", 0]); }
         need.push(["Cap %", "slider", 0]);
+        need.push(["Icon Fade Start", "slider", 0, true]);   // dấu ? bắt đầu mờ khi nghiêng quá góc này (dùng chung)
+        need.push(["Icon Fade End", "slider", 25, true]);    // tới góc này thì mất hẳn
         for (k = 0; k < need.length; k++) {
             var d = need[k];
             if (parade(ctl).property(d[0])) continue;
             if (d[1] === "check") addCheck(ctl, d[0], d[2]); else addSlider(ctl, d[0], d[2]);
+            if (d[3]) continue;   // thông số chung, không đưa vào Essential Properties
             var pr = fxProp(ctl, d[0]);
             if (pr.canAddToMotionGraphicsTemplate(rig)) pr.addToMotionGraphicsTemplateAs(rig, d[0]);
         }
@@ -232,7 +235,11 @@
         for (k = 0; k < P.icons.length && k < 4; k++) {
             var ic = P.icons[k], K2 = 'var k=' + (k + 1) + ';\n';
             ic.transform.position.expression = E(K2 + 'var r=value; if(k<=n){var yy=(L.y[k-1]+L.y[k])/2+42*L.cth*L.sc; var ch=chord(yy,L.Q); r=[ch[0],yy];} r;');
-            ic.transform.opacity.expression = E(K2 + 'var r=0; if(k<=n){var u=L.runs[k-1]; r=Math.max(u.c==HIDDEN?1:0,u.h)*clamp(u.n,0,1)*100;} r;');
+            ic.transform.opacity.expression = E(K2 + [
+                'var r=0; if(k<=n){var u=L.runs[k-1]; r=Math.max(u.c==HIDDEN?1:0,u.h)*clamp(u.n,0,1)*100;}',
+                '// dấu ? mờ dần khi bình nghiêng: từ Icon Fade Start tới Icon Fade End độ thì mất hẳn',
+                'var ang=Math.abs(((gv("Tilt")%360)+540)%360-180), s0=gs("Icon Fade Start",0), s1=Math.max(s0+0.1,gs("Icon Fade End",25));',
+                'var q=clamp((ang-s0)/(s1-s0),0,1); r*(1-q*q*(3-2*q));'].join("\n"));
             ic.transform.rotation.setValue(0);
         }
         // AE tắt expression từng bị lỗi -> bật lại sau khi gắn mới
@@ -679,7 +686,7 @@
             var rig = out[i].source, done = false;
             for (var q = 0; q < seen.length; q++) if (seen[q] === rig) done = true;
             if (done) continue; seen.push(rig);
-            if (!quiet && (!out[i].property("ADBE Layer Overrides").property(HIDS[0]) || layerByName(rig, SOLVER_NAME))) {
+            if (!quiet && (!out[i].property("ADBE Layer Overrides").property(HIDS[0]) || layerByName(rig, SOLVER_NAME) || !parade(layerByName(rig, "CTRL")).property("Icon Fade Start"))) {
                 app.beginUndoGroup("Water Sort: Upgrade rig");
                 try { ensureCtrl(rig); applyRig(rig, findRoot(), null); addWave(rig); } catch (eU) {}
                 app.endUndoGroup();
@@ -1099,7 +1106,7 @@
         var bCapOff = gC2.add("button", undefined, "Mở nắp");
 
         var pV = box(T2);
-        head(pV, "Hidden (?)", "Tầng có tích 'Hidden' hiện dấu ? trên lớp màu tối. Khi các tầng trên đổ hết (Empty / Fill 0) lớp Hidden mờ dần (opacity giảm) để lộ màu thật, dấu ? cũng mờ theo.\nTrễ: số frame chờ trước khi mờ. Mờ dần: thời gian mờ (frame) = tốc độ.\nKiểu: Đều / Êm / Nhanh→chậm / Chậm→nhanh.\nĐộ Hidden %: chỉnh tay độ che của 1 tầng (100 = che hẳn, 0 = lộ hẳn), ◆ để key.\nTự động: mỗi lần chỉnh trên panel thì tính lại key mở (ghi đè key chỉnh tay - tắt nếu muốn kéo key Tier k Reveal %).\nTạo key: dùng khi bạn tự key Fill ngoài panel.\nLộ ngay: mở tầng che trên cùng tại playhead.");
+        head(pV, "Hidden (?)", "Tầng có tích 'Hidden' hiện dấu ? trên lớp màu tối. Khi các tầng trên đổ hết (Empty / Fill 0) lớp Hidden mờ dần (opacity giảm) để lộ màu thật, dấu ? cũng mờ theo.\nTrễ: số frame chờ trước khi mờ. Mờ dần: thời gian mờ (frame) = tốc độ.\nKiểu: Đều / Êm / Nhanh→chậm / Chậm→nhanh.\nĐộ Hidden %: chỉnh tay độ che của 1 tầng (100 = che hẳn, 0 = lộ hẳn), ◆ để key.\n? mờ khi nghiêng: dấu ? mờ dần từ góc 1, mất hẳn ở góc 2, bình đứng lại thì hiện lại.\nTự động: mỗi lần chỉnh trên panel thì tính lại key mở (ghi đè key chỉnh tay - tắt nếu muốn kéo key Tier k Reveal %).\nTạo key: dùng khi bạn tự key Fill ngoài panel.\nLộ ngay: mở tầng che trên cùng tại playhead.");
         var gV1 = row(pV);
         var cbRv = gV1.add("checkbox", undefined, "Tự động"); cbRv.value = true;
         gV1.add("statictext", undefined, "Trễ"); var eRD = gV1.add("edittext", undefined, "4"); eRD.characters = 3;
@@ -1114,6 +1121,13 @@
         var sCO = gV3.add("slider", undefined, 100, 0, 100); sCO.preferredSize.width = 80;
         var eCO = gV3.add("edittext", undefined, "100"); eCO.characters = 3;
         var bKCO = gV3.add("button", undefined, "◆"); bKCO.preferredSize = [24, 20];
+        var gV4 = row(pV);
+        gV4.add("statictext", undefined, "? mờ khi nghiêng từ");
+        var eIF0 = gV4.add("edittext", undefined, "0"); eIF0.characters = 3;
+        gV4.add("statictext", undefined, "° đến");
+        var eIF1 = gV4.add("edittext", undefined, "25"); eIF1.characters = 3;
+        gV4.add("statictext", undefined, "°");
+        eIF0.helpTip = eIF1.helpTip = "Dấu ? của tầng Hidden mờ dần khi bình nghiêng, mất hẳn ở góc thứ 2, nghiêng lại thì hiện lại. Áp dụng chung cho mọi bình cùng rig.";
         var gV2 = row(pV);
         var bBake = gV2.add("button", undefined, "Tạo key theo timeline");
         var bRvNow = gV2.add("button", undefined, "Lộ ngay");
@@ -1256,6 +1270,27 @@
         bKCO.onClick = function () { setCover(num(eCO.text) || 0, true); };
         ddCT.onChange = function () { lastSig = ""; try { readUI(true); } catch (e) {} };
         cbRv.onClick = syncReveal;
+        // góc mờ dấu ?: ghi vào CTRL của rig (dùng chung cho mọi bình)
+        function setIconFade() {
+            var a0 = num(eIF0.text), a1 = num(eIF1.text);
+            if (isNaN(a0) || isNaN(a1)) return;
+            var b = getBottles(); if (!b.list.length) return;
+            app.beginUndoGroup("Water Sort: Icon fade");
+            try {
+                var done = [];
+                for (var q = 0; q < b.list.length; q++) {
+                    var rig = b.list[q].source, seen = false;
+                    for (var z = 0; z < done.length; z++) if (done[z] === rig) seen = true;
+                    if (seen) continue; done.push(rig);
+                    ensureCtrl(rig);
+                    var ctl = layerByName(rig, "CTRL");
+                    fxProp(ctl, "Icon Fade Start").setValue(Math.max(0, a0));
+                    fxProp(ctl, "Icon Fade End").setValue(Math.max(a0 + 0.1, a1));
+                }
+            } catch (e) { alert(e.toString()); }
+            app.endUndoGroup();
+        }
+        eIF0.onChange = eIF1.onChange = setIconFade;
         bBake.onClick = function () {
             syncReveal();
             var b = getBottles(); if (!b.list.length) return;
@@ -1331,6 +1366,10 @@
                 paintSwatch(q);
             }
             try { sCap.value = clampN(cap, 0, 100, 0); eCap.text = String(Math.round(clampN(cap, 0, 100, 0))); } catch (e4) {}
+            try {
+                var ctl0 = layerByName(L0.source, "CTRL");
+                if (ctl0 && parade(ctl0).property("Icon Fade Start")) { eIF0.text = String(fxProp(ctl0, "Icon Fade Start").value); eIF1.text = String(fxProp(ctl0, "Icon Fade End").value); }
+            } catch (e8) {}
             try { var ct = coTier(), cov = hid[ct] > 0.5 ? 100 - rev[ct] : 0; sCO.value = clampN(cov, 0, 100, 0); eCO.text = String(Math.round(clampN(cov, 0, 100, 0))); } catch (e5) {}
             try { sRot.value = clampN(rot, -180, 180, 0); eRot.text = String(Math.round(fnum(rot, 0) * 10) / 10); } catch (e6) {}
             try {
