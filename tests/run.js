@@ -86,7 +86,7 @@ function step(name, fn) {
 // 1. build grid from main comp
 step('Build grid 9x7', () => {
   const tf = M.findUI(W, (e) => e.type === 'edittext');
-  btn('Tạo lưới').onClick();
+  btn('Build grid').onClick();
   const n = main.layersArr.filter((l) => l.source && l.source.name === 'BOTTLE_LITE').length;
   if (n !== 63) throw new Error('bottles = ' + n);
   if (tpl.enabled) throw new Error('template not hidden');
@@ -132,7 +132,7 @@ step('Read bottle (Đọc)', () => {
   const ov = B.property('ADBE Layer Overrides');
   ov.property('Tier 1 (Bottom)')._v = 12; ov.property('Tier 2')._v = 7; ov.property('Tier 3')._v = 6; ov.property('Tier 4 (Top)')._v = 3;
   ['Tier 1 Fill %', 'Tier 2 Fill %', 'Tier 3 Fill %', 'Tier 4 Fill %'].forEach((n) => ov.property(n)._v = 100);
-  btn('Đọc').onClick();
+  btn('Read').onClick();
   const dds = all('dropdownlist');
   const shown = dds.slice(0, 4).map((d) => d.selection && d.selection.text);
   if (shown.join() !== 'Blue,Cyan,Purple,Brown') throw new Error('panel shows ' + shown);
@@ -147,7 +147,7 @@ step('Read when activeItem is not the comp (poll)', () => {
 });
 step('Weird values (NaN / bool) do not break read', () => {
   const ov = B.property('ADBE Layer Overrides'); ov.property('Tilt')._v = NaN; ov.property('Tier 1 Hidden')._v = true;
-  btn('Đọc').onClick();
+  btn('Read').onClick();
   if (alerts.length) throw new Error(alerts[0]);
   ov.property('Tilt')._v = 0; ov.property('Tier 1 Hidden')._v = 0;
 });
@@ -162,7 +162,7 @@ step('Hidden tick + pour out reveals', () => {
   cbs[1].value = true; cbs[1].onClick();       // T3 hidden
   if (ov.property('Tier 3 Hidden').value !== 1) throw new Error('hidden not set');
   main.time = 1;
-  btn('▼ Đổ ra').onClick();
+  btn('▼ Out').onClick();
   const rv = ov.property('Tier 3 Reveal %');
   if (rv.numKeys < 2) throw new Error('no reveal keys (' + rv.numKeys + ')');
   if (ov.property('Tier 4 Fill %').valueAtTime(2) > 0.5) throw new Error('tier4 not poured out');
@@ -170,18 +170,22 @@ step('Hidden tick + pour out reveals', () => {
 });
 step('Pour in', () => {
   const ov = B.property('ADBE Layer Overrides');
-  main.time = 3; btn('▲ Đổ vào').onClick(); main.time = 0;
+  main.time = 3; btn('▲ In').onClick(); main.time = 0;
 });
-step('Cap close (should skip, mixed colours)', () => { btn('Đóng nắp').onClick(); });
-step('Bake reveal button', () => { btn('Tạo key theo timeline').onClick(); });
-step('Cover % slider', () => {
-  const sl = all('slider'); const co = sl[sl.length - 2]; co.value = 40; co.onChange();
+step('Cap close (should skip, mixed colours)', () => { btn('Close cap').onClick(); });
+step('Bake reveal button', () => { btn('Bake keys').onClick(); });
+step('Cover % field', () => {
+  const co = all('edittext').find((e) => e.max === 100 && e.parent.children.some((c) => c.type === 'dropdownlist' && c.items.length === 4 && c.items[0].text === 'T4'));
+  if (!co) throw new Error('no cover field'); co.text = '40'; co.onChange();
+  if (Math.round(B.property('ADBE Layer Overrides').property('Tier 4 Reveal %').value) !== 60) throw new Error('cover not applied');
 });
-step('Wave fields', () => { const e = all('edittext'); e.forEach((x) => { if (x.onChange && x.text === '25') { x.text = '30'; x.onChange(); } }); });
-step('Fix / upgrade rig', () => { btn('Sửa / nâng cấp').onClick(); });
-step('Diagnose', () => { btn('Kiểm tra').onClick(); if (!alerts.length || alerts[0].indexOf('T4:') < 0) throw new Error('diag ' + alerts[0]); });
-step('Relayout selected', () => { const e = M.findUI(W, (x) => x.type === 'edittext'); main.selectedLayersArr = bottles.slice(0, 5); e.forEach((x) => { if (x.text === '') x.text = '120'; }); btn('Dàn lại').onClick(); main.selectedLayersArr = [B]; });
-step('Key all', () => { btn('◆ Key tất cả').onClick(); });
+step('Wave fields', () => { const e = all('edittext').find((x) => x.text === '25' && x.max === 500); e.text = '30'; e.onChange(); if (B.property('ADBE Layer Overrides').property('Wave Amount').value !== 30) throw new Error('wave not applied'); });
+step('No sliders left in UI', () => { const n = all('slider').length; if (n) throw new Error(n + ' sliders'); });
+step('Arrow keys step number fields', () => { const e = all('edittext').find((x) => x.max === 180); e.text = '10'; e.listeners.keydown({keyName: 'Up', shiftKey: true, preventDefault() {}}); if (e.text !== '20' || B.property('ADBE Layer Overrides').property('Tilt').value !== 20) throw new Error('arrow ' + e.text); e.text='0'; e.onChange(); });
+step('Fix / upgrade rig', () => { btn('Fix / upgrade').onClick(); });
+step('Diagnose', () => { btn('Check').onClick(); if (!alerts.length || alerts[0].indexOf('T4:') < 0) throw new Error('diag ' + alerts[0]); });
+step('Relayout selected', () => { const e = M.findUI(W, (x) => x.type === 'edittext'); main.selectedLayersArr = bottles.slice(0, 5); e.forEach((x) => { if (x.text === '') x.text = '120'; }); btn('Re-layout').onClick(); main.selectedLayersArr = [B]; });
+step('Key all', () => { btn('◆ Key all').onClick(); });
 step('Old rig upgrade path (remove Hidden controls)', () => {
   // simulate an old rig: remove Hidden EGP + effect
   const ctl = rig.layer('CTRL'); const par = ctl.property('ADBE Effect Parade');
@@ -301,7 +305,7 @@ step('Lite expression count vs Motion', () => {
 });
 step('Motion off -> Lite keeps colours, stashes tilt', () => {
   const ov = B.property('ADBE Layer Overrides'); ov.property('Tilt')._v = 30;
-  const cb = all('checkbox').find((c) => c.text === 'Motion'); main.selectedLayersArr = [B]; btn('Đọc').onClick(); cb.value = false; cb.onClick();
+  const cb = all('checkbox').find((c) => c.text === 'Motion'); main.selectedLayersArr = [B]; btn('Read').onClick(); cb.value = false; cb.onClick();
   if (B.source !== lite) throw new Error('not lite');
   const c4 = B.property('ADBE Layer Overrides').property('Tier 4 (Top)').value;
   if (!/WS_STASH=/.test(B.comment)) throw new Error('no stash: ' + JSON.stringify(B.comment).slice(0,200) + ' alerts ' + alerts.join('/'));
@@ -310,8 +314,8 @@ step('Motion off -> Lite keeps colours, stashes tilt', () => {
   console.log('   T4 colour kept:', c4, ' tilt restored 30');
 });
 step('Pour on Lite bottle is skipped', () => {
-  main.selectedLayersArr = [bottles[7]]; btn('▼ Đổ ra').onClick();
-  const st = M.findUI(W, (e) => e.type === 'statictext' && /Motion/.test(e.text) && /bình chưa bật/.test(e.text));
+  main.selectedLayersArr = [bottles[7]]; btn('▼ Out').onClick();
+  const st = M.findUI(W, (e) => e.type === 'statictext' && /Lite bottle/.test(e.text));
   if (!st.length) throw new Error('no message');
   main.selectedLayersArr = [B];
 });

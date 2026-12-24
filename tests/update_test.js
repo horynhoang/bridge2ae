@@ -32,9 +32,9 @@ M.app.settings.saveSetting('WaterSortPanel', 'autoCheck', '0');
 const host = new M.Panel(); ctx.__wsReloadHost = host;
 vm.runInContext(cur.replace(/\}\)\(\$\.global\.__wsReloadHost \|\| this\);\s*$/, '})($.global.__wsReloadHost || this);'), ctx);
 ctx.__wsReloadHost = null;
-const verLabel = () => M.findUI(host, (e) => e.type === 'statictext' && /^Cập nhật/.test(e.text))[0].text;
+const verLabel = () => M.findUI(host, (e) => e.type === 'statictext' && /^UPDATE/.test(e.text))[0].text;
 console.log('before:', verLabel());
-const b = M.findUI(host, (e) => e.type === 'button' && e.text === 'Kiểm tra cập nhật')[0];
+const b = M.findUI(host, (e) => e.type === 'button' && e.text === 'Check update')[0];
 b.onClick();
 console.log('alerts:', alerts);
 console.log('file now version:', /WS_VERSION = "([0-9.]+)"/.exec(fs.readFileSync(panelPath, 'utf8'))[1], 'bak exists:', fs.readdirSync(dir).filter((f) => f.endsWith('.bak')));
@@ -42,4 +42,4 @@ console.log('scheduled:', scheduled);
 ctx.__wsDoReload();
 console.log('after reload:', verLabel(), ' children:', host.children.length);
 // second check: already latest
-alerts.length = 0; M.findUI(host, (e) => e.type === 'button' && e.text === 'Kiểm tra cập nhật')[0].onClick(); console.log('2nd check:', alerts);
+alerts.length = 0; M.findUI(host, (e) => e.type === 'button' && e.text === 'Check update')[0].onClick(); console.log('2nd check:', alerts);
