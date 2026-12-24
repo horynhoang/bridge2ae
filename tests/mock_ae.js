@@ -101,6 +101,7 @@ class Layer {
     if (source && source._egp) {   // precomp instance: Essential Properties overrides
       const ov = G(this.root, 'Essential Properties', 'ADBE Layer Overrides');
       ov.lazy = (n) => { const e = source._egp.find(x => x.name === n); if (!e) return null; const p = P(ov, n, n, e.prop.value); return p; };
+      source._egp.forEach(e => ov.lazy(e.name));
     }
   }
   get index() { return this.containingComp.layersArr.indexOf(this) + 1; }
@@ -122,12 +123,19 @@ class Layer {
     const a = dst.layersArr; a.splice(Math.min(1, a.length), 0, c);
   }
   setTrackMatte(m, t) { this.trackMatteLayer = m; this.trackMatteType = t; }
+  replaceSource(src) {   // overrides reset to the new comp's masters (like AE)
+    this.source = src;
+    const old = this.root.property('ADBE Layer Overrides'); if (old) old.remove();
+    const ov = G(this.root, 'Essential Properties', 'ADBE Layer Overrides');
+    ov.lazy = (n) => { const e = src._egp.find(x => x.name === n); if (!e) return null; return P(ov, n, n, e.prop.value); };
+    src._egp.forEach(e => ov.lazy(e.name));
+  }
 }
 // Setting .parent keeps world position: not simulated (positions are only sanity-checked)
 
 class FolderItem { constructor(name) { this.name = name; this.id = idSeq++; } }
 class CompItem {
-  constructor(name, w, h, par, dur, fps) { this.name = name; this.width = w; this.height = h; this.pixelAspect = par; this.duration = dur; this.frameRate = fps; this.frameDuration = 1 / fps; this.time = 0; this.layersArr = []; this.id = idSeq++; this._egp = []; this.bgColor = [0, 0, 0]; this.parentFolder = null; this.selectedLayersArr = []; }
+  constructor(name, w, h, par, dur, fps) { this.name = name; this.width = w; this.height = h; this.pixelAspect = par; this.duration = dur; this.frameRate = fps; this.frameDuration = 1 / fps; this.time = 0; this.layersArr = []; this.id = idSeq++; this._egp = []; this.comment = ''; this.bgColor = [0, 0, 0]; this.parentFolder = null; this.selectedLayersArr = []; }
   get numLayers() { return this.layersArr.length; }
   layer(x) { if (typeof x === 'number') return this.layersArr[x - 1]; return this.layersArr.find(l => l.name === x) || null; }
   get selectedLayers() { return this.selectedLayersArr.filter(l => this.layersArr.includes(l)); }

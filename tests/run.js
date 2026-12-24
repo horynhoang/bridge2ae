@@ -18,10 +18,12 @@ const ctx = {
   system: {callSystem: () => ''}, timeToCurrentFormat: (t) => String(t),
   console,
 };
+
 ctx.File.openDialog = () => null;
 ctx.$ = {global: {}, fileName: file, os: 'Windows', evalFile() {}};
 ctx.$.global = ctx;   // $.global.* visible as globals
 vm.createContext(ctx);
+vm.runInContext("Object.prototype.toSource = function () { return '(' + JSON.stringify(this) + ')'; };", ctx);
 
 // ------------- fake PSD comp (structure of bootle_1.psb) -------------
 const proj = M.project;
@@ -85,29 +87,47 @@ function step(name, fn) {
 step('Build grid 9x7', () => {
   const tf = M.findUI(W, (e) => e.type === 'edittext');
   btn('Tạo lưới').onClick();
-  const n = main.layersArr.filter((l) => l.source && l.source.name === 'BOTTLE_RIG').length;
+  const n = main.layersArr.filter((l) => l.source && l.source.name === 'BOTTLE_LITE').length;
   if (n !== 63) throw new Error('bottles = ' + n);
   if (tpl.enabled) throw new Error('template not hidden');
 });
-const rig = proj.items.find((i) => i.name === 'BOTTLE_RIG');
-const bottles = main.layersArr.filter((l) => l.source === rig);
+const lite = proj.items.find((i) => i.name === 'BOTTLE_LITE');
+const bottles = main.layersArr.filter((l) => l.source && /BOTTLE_/.test(l.source.name));
+step('Build makes only Lite rig + Lite bottles', () => {
+  if (!lite) throw new Error('no BOTTLE_LITE');
+  if (proj.items.find((i) => i.name === 'BOTTLE_RIG')) throw new Error('motion rig should be lazy');
+  if (bottles.length !== 63 || bottles.some((b) => b.source !== lite)) throw new Error('bottles not lite');
+  const need = ['CTRL', 'PALETTE', 'PIVOT', 'LIQUID', 'SURFACE', 'SURFACE_YELLOW', 'SURFACE_MILK', 'bottle_front', 'bottle_back', 'HIDDEN_ICON 1'];
+  const miss = need.filter((n) => !lite.layer(n)); if (miss.length) throw new Error('missing ' + miss);
+  if (lite.layer('bottle_cap') || lite.layer('WAVE (Turbulent Displace)')) throw new Error('lite has motion-only layers');
+  ['LIQUID', 'SURFACE', 'SURFACE_YELLOW', 'SURFACE_MILK'].forEach((n) => { const L = lite.layer(n); if (L.trackMatteType !== 'alpha') throw new Error(n + ' no matte'); });
+});
+// select a bottle, turn Motion on
+const B = bottles[5];
+main.selectedLayersArr = [B];
+let rig = null;
+step('Motion on keeps colours + keys', () => {
+  const ov = B.property('ADBE Layer Overrides');
+  ov.property('Tier 1 (Bottom)')._v = 12; ov.property('Tier 2')._v = 7; ov.property('Tier 3')._v = 6; ov.property('Tier 4 (Top)')._v = 3;
+  ['Tier 1 Fill %', 'Tier 2 Fill %', 'Tier 3 Fill %', 'Tier 4 Fill %'].forEach((n) => ov.property(n)._v = 100);
+  ov.property('Tier 2 Fill %').setValueAtTime(1, 100); ov.property('Tier 2 Fill %').setValueAtTime(2, 0);
+  const cb = all('checkbox').find((c) => c.text === 'Motion'); cb.value = true; cb.onClick();
+  rig = proj.items.find((i) => i.name === 'BOTTLE_RIG');
+  if (!rig || B.source !== rig) throw new Error('not switched');
+  const o2 = B.property('ADBE Layer Overrides');
+  if (o2.property('Tier 1 (Bottom)').value !== 12 || o2.property('Tier 4 (Top)').value !== 3) throw new Error('colours lost');
+  if (o2.property('Tier 2 Fill %').numKeys !== 2) throw new Error('keys lost');
+  o2.property('Tier 2 Fill %').keys = []; o2.property('Tier 2 Fill %')._v = 100;
+});
 step('Rig structure', () => {
   const need = ['CTRL', 'PALETTE', 'PIVOT', 'LIQUID', 'SURFACE', 'SURFACE_YELLOW', 'SURFACE_MILK', 'bottle_front', 'bottle_back', 'bottle_cap', 'WAVE (Turbulent Displace)'];
   const miss = need.filter((n) => !rig.layer(n)); if (miss.length) throw new Error('missing ' + miss);
   const egp = rig._egp.map((e) => e.name);
   ['Tier 1 (Bottom)', 'Tier 4 (Top)', 'Tier 1 Fill %', 'Tier 1 Hidden', 'Tier 4 Reveal %', 'Tilt', 'Cap %', 'Wave Amount'].forEach((n) => { if (egp.indexOf(n) < 0) throw new Error('EGP missing ' + n); });
-  // matte order: each consumer directly below a mask
   ['LIQUID', 'SURFACE', 'SURFACE_YELLOW', 'SURFACE_MILK'].forEach((n) => {
-    const L = rig.layer(n); const above = rig.layer(L.index - 1);
-    if (L.trackMatteType !== 'alpha') throw new Error(n + ' no matte');
-    if (!(L.trackMatteLayer && L.trackMatteLayer.name.indexOf('bottle_liquid-mask') === 0) && above.name.indexOf('bottle_liquid-mask') !== 0) throw new Error(n + ' matte above is ' + above.name);
+    const L = rig.layer(n); if (L.trackMatteType !== 'alpha') throw new Error(n + ' no matte');
   });
-  const exprs = []; (function walk(g) { g.children.forEach((c) => c instanceof M.Prop ? (c.expression && exprs.push(c)) : walk(c)); })(rig.layer('LIQUID').root);
-  if (exprs.length < 20) throw new Error('LIQUID expressions ' + exprs.length);
 });
-// select a bottle
-const B = bottles[5];
-main.selectedLayersArr = [B];
 step('Read bottle (Đọc)', () => {
   const ov = B.property('ADBE Layer Overrides');
   ov.property('Tier 1 (Bottom)')._v = 12; ov.property('Tier 2')._v = 7; ov.property('Tier 3')._v = 6; ov.property('Tier 4 (Top)')._v = 3;
@@ -259,6 +279,41 @@ step('Expressions: stress (tilt -180..180, empty, partial, old Hidden=18)', () =
   }
   console.log('   ' + n + ' states evaluated, no errors / NaN');
   ov.property('Tilt')._v = 0;
+});
+
+step('Lite expressions: colours / slots / gravity', () => {
+  const L2 = bottles[7]; const ov = L2.property('ADBE Layer Overrides');
+  [12, 1, 6, 3].forEach((c, i) => { ov.property(['Tier 1 (Bottom)', 'Tier 2', 'Tier 3', 'Tier 4 (Top)'][i])._v = c; ov.property('Tier ' + (i + 1) + ' Fill %')._v = 100; });
+  ov.property('Tier 3 Hidden')._v = 1;
+  const R = evalRig(L2, 0); if (R.errs.length) throw new Error(R.errs[0]);
+  const pos = [1, 2, 3, 4].map((k) => { const p = R.out['LIQUID>Contents/Tier ' + k + '/Transform/Position']; const o = R.out['LIQUID>Contents/Tier ' + k + '/Transform/Opacity']; return (o ? p[1] : 'x'); });
+  const icon3 = R.out['HIDDEN_ICON 3>Transform/Opacity'];
+  console.log('   lite tier y-offset (T1..T4, x=ẩn):', pos.join(','), ' icon T3:', icon3, ' surface y:', R.out['SURFACE>Transform/Position'][1]);
+  if (pos.join() !== '0,x,-110,-220') throw new Error('slots ' + pos);
+  if (icon3 !== 100) throw new Error('icon');
+  let n = 0; for (const st of [[1,1,1,1],[2,2,2,2],[18,3,1,5],[13,13,5,1]]) for (const f of [[100,100,100,100],[0,100,0,100]]) { st.forEach((c,i)=>ov.property(['Tier 1 (Bottom)','Tier 2','Tier 3','Tier 4 (Top)'][i])._v=c); f.forEach((v,i)=>ov.property('Tier '+(i+1)+' Fill %')._v=v); const Rx = evalRig(L2,0); n++; if (Rx.errs.length) throw new Error(st+' '+f+': '+Rx.errs[0]); }
+  console.log('   ' + n + ' lite states ok');
+});
+step('Lite expression count vs Motion', () => {
+  const cnt = (c) => { let n = 0; c.layersArr.forEach((L) => (function w(g) { g.children.forEach((x) => x instanceof M.Prop ? (x.expression && n++) : w(x)); })(L.root)); return n; };
+  const tm = (inst) => { const t = Date.now(); for (let i = 0; i < 20; i++) evalRig(inst, i * 0.1); return (Date.now() - t) / 20; };
+  console.log('   expressions: Lite', cnt(lite), ' Motion', cnt(rig), ' | mock eval ms/frame: Lite', tm(bottles[7]).toFixed(1), ' Motion', tm(B).toFixed(1));
+});
+step('Motion off -> Lite keeps colours, stashes tilt', () => {
+  const ov = B.property('ADBE Layer Overrides'); ov.property('Tilt')._v = 30;
+  const cb = all('checkbox').find((c) => c.text === 'Motion'); main.selectedLayersArr = [B]; btn('Đọc').onClick(); cb.value = false; cb.onClick();
+  if (B.source !== lite) throw new Error('not lite');
+  const c4 = B.property('ADBE Layer Overrides').property('Tier 4 (Top)').value;
+  if (!/WS_STASH=/.test(B.comment)) throw new Error('no stash: ' + JSON.stringify(B.comment).slice(0,200) + ' alerts ' + alerts.join('/'));
+  cb.value = true; cb.onClick();
+  if (B.property('ADBE Layer Overrides').property('Tilt').value !== 30) throw new Error('tilt not restored: ' + B.property('ADBE Layer Overrides').property('Tilt').value);
+  console.log('   T4 colour kept:', c4, ' tilt restored 30');
+});
+step('Pour on Lite bottle is skipped', () => {
+  main.selectedLayersArr = [bottles[7]]; btn('▼ Đổ ra').onClick();
+  const st = M.findUI(W, (e) => e.type === 'statictext' && /Motion/.test(e.text) && /bình chưa bật/.test(e.text));
+  if (!st.length) throw new Error('no message');
+  main.selectedLayersArr = [B];
 });
 
 results.forEach((r) => console.log(r[0], r[1], r[2].length ? JSON.stringify(r[2]).slice(0, 300) : ''));

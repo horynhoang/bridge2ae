@@ -9,7 +9,7 @@
 */
 (function (thisObj) {
 
-    var WS_VERSION = "2026.12.22.1";        // tăng số này mỗi bản phát hành
+    var WS_VERSION = "2026.12.24.1";        // tăng số này mỗi bản phát hành
     var WS_SETTINGS = "WaterSortPanel";
     var WS_DEFAULT_SOURCE = "https://raw.githubusercontent.com/horynhoang/bridge2ae/watersort/WaterSort_Panel.jsx";
 
@@ -326,6 +326,238 @@
     // ======================================================================
     // BUILD
     // ======================================================================
+    // ====================================================================
+    // Tạo comp rig: lite = bình nhẹ (layout / màu), không lite = Motion đầy đủ
+    // ====================================================================
+    var LITE_NAME = "BOTTLE_LITE", MOTION_NAME = "BOTTLE_RIG";
+    function isLite(c) { return (c instanceof CompItem) && ((c.comment || "").indexOf("WS_LITE") >= 0 || c.name === LITE_NAME); }
+    function isRigComp(c) { return (c instanceof CompItem) && !!(layerByName(c, "CTRL") && layerByName(c, "PIVOT") && layerByName(c, "LIQUID")); }
+    function isMotion(c) { return isRigComp(c) && !isLite(c); }
+    function findRigComp(lite) {
+        var proj = app.project;
+        for (var i = 1; i <= proj.numItems; i++) { var it = proj.item(i); if (isRigComp(it) && isLite(it) === lite) return it; }
+        return null;
+    }
+    function copyInto(root, path, rig, newName, D, missing) {
+        var r = findLayer(root, path, [0, 0]);
+        if (!r) { var t = []; for (var q = 0; q < path.length; q++) t.push(path[q] instanceof Array ? path[q].join("|") : path[q]); missing.push(t.join(" > ")); return null; }
+        var src = r.layer, oldC = src.comment, tok = "WSR_" + (new Date().getTime()) + "_" + Math.floor(Math.random() * 1e9);
+        src.comment = tok;
+        src.copyToComp(rig);
+        src.comment = oldC;
+        var nl = null;
+        for (var q2 = 1; q2 <= rig.numLayers; q2++) if (rig.layer(q2).comment === tok) { nl = rig.layer(q2); break; }
+        if (!nl) { missing.push("copy lỗi: " + src.name); return null; }
+        nl.comment = "";
+        nl.moveToBeginning();
+        nl.enabled = true;
+        nl.name = newName || r.layer.name;
+        var p = r.layer.transform.position.value;
+        nl.transform.position.setValue([p[0] + r.off[0] + OFF[0], p[1] + r.off[1] + OFF[1]]);
+        if (D) {
+            nl.transform.anchorPoint.setValue(anchorFor(r, D));
+            nl.transform.position.setValue([D[0] + OFF[0], D[1] + OFF[1]]);
+        }
+        return nl;
+    }
+    function makeRig(root, lite, missing, folder) {
+        var proj = app.project, k;
+        try { if (proj.expressionEngine !== "javascript-1.0") proj.expressionEngine = "javascript-1.0"; } catch (e0) {}
+        var rig = proj.items.addComp(lite ? LITE_NAME : MOTION_NAME, RIG_W, RIG_H, root.pixelAspect, root.duration, root.frameRate);
+        if (folder) rig.parentFolder = folder;
+        rig.bgColor = [0.05, 0.06, 0.15];
+        if (lite) rig.comment = "WS_LITE";
+        function cp(path, name, D) { return copyInto(root, path, rig, name, D, missing); }
+
+        var piv = rig.layers.addNull(); piv.name = "PIVOT";
+        piv.transform.anchorPoint.setValue([0, 0]);
+        piv.transform.position.setValue(PIV);
+        var back = cp(["bottle_back"]); if (back) back.parent = piv;
+
+        var liq = rig.layers.addShape(); liq.name = "LIQUID";
+        liq.transform.position.setValue([0, 0]);
+        for (k = 4; k >= 1; k--) {
+            var gi = liq.property("ADBE Root Vectors Group").addProperty("ADBE Vector Group").propertyIndex;
+            liq.property("ADBE Root Vectors Group").property(gi).name = lite ? "Tier " + k : "Run " + k;
+            var RV = function () { return vecs(liq.property("ADBE Root Vectors Group").property(gi)); };
+            RV().addProperty("ADBE Vector Shape - Ellipse").name = "Top";
+            RV().addProperty("ADBE Vector Shape - Ellipse").name = "Bottom";
+            RV().addProperty("ADBE Vector Shape - Rect").name = "Band";
+            if (lite) RV().addProperty("ADBE Vector Shape - Rect").name = "Extra";
+            RV().addProperty("ADBE Vector Filter - Merge").name = "Add";
+            RV().addProperty("ADBE Vector Graphic - Fill").name = "Fill";
+        }
+        var masks = [];
+        function addMask() {
+            var m = cp(["bottle_liquid-mask"], "bottle_liquid-mask (matte)");
+            if (m) { m.parent = piv; m.transform.opacity.setValue(100); masks.push(m); }
+            return m;
+        }
+        addMask();
+        var surf = cp(ART[0].path(), "SURFACE", ART[0].c);
+        addMask();
+        var surfY = cp(ART[1].path(), "SURFACE_YELLOW", ART[1].c);
+        addMask();
+        var surfM = cp(ART[2].path(), "SURFACE_MILK", ART[2].c);
+        addMask();
+        for (k = 1; k <= 4; k++) cp(ART[3].path(), "HIDDEN_ICON " + k, ART[3].c);
+        var mid2 = cp(["bottle_middle_2"]); if (mid2) mid2.parent = piv;
+        var mid1 = cp(["bottle_middle_1"]); if (mid1) mid1.parent = piv;
+        if (!lite) { var cap = cp(["bottle_cap"]); if (cap) cap.parent = piv; }
+        var front = cp(["bottle_front"]); if (front) front.parent = piv;
+
+        var pal = rig.layers.addNull(); pal.name = "PALETTE";
+        for (k = 1; k < NAMES.length; k++) {
+            var bodyC = PAL[k - 1][0], surfC = PAL[k - 1][1];
+            try {
+                var rb = findLayer(root, colorPath("stack_1", k, "liquid_height"), [0, 0]);
+                var cb = rb && readOverlay(rb.layer);
+                if (cb) { var v = cb.value; bodyC = [v[0] * 255, v[1] * 255, v[2] * 255]; }
+                var rs = findLayer(root, colorPath("stack_1", k, "liquid_surface"), [0, 0]);
+                var cs = rs && readOverlay(rs.layer);
+                if (cs) { var w2 = cs.value; surfC = [w2[0] * 255, w2[1] * 255, w2[2] * 255]; }
+            } catch (eP) {}
+            addColor(pal, NAMES[k] + " body", bodyC);
+            addColor(pal, NAMES[k] + " surface", surfC);
+        }
+        var ctl = rig.layers.addNull(); ctl.name = "CTRL";
+        for (k = 0; k < 4; k++) addDropdown(ctl, TIERS[k], NAMES, k + 2);
+        for (k = 0; k < 4; k++) addSlider(ctl, FILLS[k], 100);
+        if (!lite) { addAngle(ctl, "Tilt", 0); addSlider(ctl, "Cap %", 0); }
+        addCheck(ctl, "Merge Same Colors", 1);
+        addSlider(ctl, "Tier Height", 110);
+        for (k = 0; k < 4; k++) { addCheck(ctl, HIDS[k], 0); addSlider(ctl, REVS[k], 0); }
+
+        if (lite) applyLite(rig); else { ensureCtrl(rig); applyRig(rig, root, missing); }
+        var cons = [liq, surf, surfY, surfM];
+        for (k = 0; k < cons.length; k++) {
+            if (!cons[k]) continue;
+            if (typeof cons[k].setTrackMatte === "function" && masks[k]) cons[k].setTrackMatte(masks[k], TrackMatteType.ALPHA);
+            else cons[k].trackMatteType = TrackMatteType.ALPHA;
+        }
+        var EGP = [];
+        for (k = 0; k < 4; k++) EGP.push(TIERS[k], FILLS[k], HIDS[k], REVS[k]);
+        if (!lite) EGP.push("Tilt", "Cap %");
+        for (k = 0; k < EGP.length; k++) {
+            var pr = parade(ctl).property(EGP[k]); if (!pr) continue; pr = pr.property(1);
+            if (pr.canAddToMotionGraphicsTemplate(rig)) { try { pr.addToMotionGraphicsTemplateAs(rig, EGP[k]); } catch (eG) {} }
+        }
+        if (!lite) addWave(rig);
+        return rig;
+    }
+    // Expression nhẹ cho bình Lite: khối màu cố định, chỉ đổi màu / ẩn hiện (không nghiêng, không tính mực nước)
+    function applyLite(rig) {
+        var X0 = PIV[0], YB = PIV[1] + 253.5, TH0 = 110, YT = YB - TH0, IX = 130 + OFF[0], IY = 633 + OFF[1], k;
+        var H = [
+            'var C=thisComp.layer("CTRL"),PAL=thisComp.layer("PALETTE");',
+            'function gv(n){return C.effect(n)(1).value;} function gs(n,d){try{return C.effect(n)(1).value;}catch(e){return d;}}',
+            'var NAMES=["' + NAMES.join('","') + '"],HIDDEN=' + NAMES.length + ',TN=["Tier 1 (Bottom)","Tier 2","Tier 3","Tier 4 (Top)"],TH=gs("Tier Height",110);',
+            'function tier(i){var c=Math.round(gv(TN[i])),f=gv("Tier "+(i+1)+" Fill %");',
+            ' var h=(c==HIDDEN)?1:(gs("Tier "+(i+1)+" Hidden",0)?1-clamp(gs("Tier "+(i+1)+" Reveal %",0),0,100)/100:0);',
+            ' return {c:c,on:c>1&&f>0.5,h:h};}',
+            'var T=[tier(0),tier(1),tier(2),tier(3)],S=[],cnt=0,i;',
+            'for(i=0;i<4;i++){S.push(T[i].on?cnt:-1);if(T[i].on)cnt++;}',
+            'function col(t,kind){var a=PAL.effect(NAMES[t.c-1]+" "+kind)("Color").value;if(t.h<=0.0005)return a;',
+            ' var b=PAL.effect("Hidden "+kind)("Color").value,h=t.h;return [a[0]+(b[0]-a[0])*h,a[1]+(b[1]-a[1])*h,a[2]+(b[2]-a[2])*h,1];}',
+            'var top=-1;for(i=3;i>=0;i--)if(T[i].on){top=i;break;}'].join("\n");
+        var liq = layerByName(rig, "LIQUID");
+        for (k = 1; k <= 4; k++) {
+            var G = liq.property("ADBE Root Vectors Group").property("Tier " + k), V = vecs(G), K = '\nvar k=' + (k - 1) + ';\n';
+            V.property("Top").property("ADBE Vector Ellipse Size").setValue([239, 90]);
+            V.property("Top").property("ADBE Vector Ellipse Position").setValue([X0, YT]);
+            V.property("Bottom").property("ADBE Vector Ellipse Size").setValue([239, 90]);
+            V.property("Bottom").property("ADBE Vector Ellipse Position").setValue([X0, YB]);
+            V.property("Band").property("ADBE Vector Rect Size").setValue([239, TH0]);
+            V.property("Band").property("ADBE Vector Rect Position").setValue([X0, (YT + YB) / 2]);
+            V.property("Extra").property("ADBE Vector Rect Position").setValue([X0, YB + 200]);
+            V.property("Extra").property("ADBE Vector Rect Size").expression = H + K + '[239, S[k]==0?400:0];';
+            V.property("Add").property("ADBE Vector Merge Type").setValue(2);
+            V.property("Fill").property("ADBE Vector Fill Color").expression = H + K + 'T[k].on?col(T[k],"body"):[0,0,0,1];';
+            var TG = G.property("ADBE Vector Transform Group");
+            TG.property("ADBE Vector Position").expression = H + K + '[0,-(S[k]<0?0:S[k])*TH];';
+            TG.property("ADBE Vector Group Opacity").expression = H + K + 'S[k]>=0?100:0;';
+        }
+        var SP = H + '\nvar tc=(top>=0&&T[top].h<0.001)?T[top].c:0, kind=(tc==5)?1:((tc==13)?2:0);\n';
+        var sl = [["SURFACE", 0], ["SURFACE_YELLOW", 1], ["SURFACE_MILK", 2]];
+        for (k = 0; k < sl.length; k++) {
+            var L = layerByName(rig, sl[k][0]); if (!L) continue;
+            L.transform.position.expression = SP + 'top<0?value:[' + X0 + ',' + YT + '-S[top]*TH];';
+            L.transform.opacity.expression = SP + '(top>=0&&kind==' + sl[k][1] + ')?100:0;';
+            if (sl[k][1] === 0) {
+                var COL = SP + 'top<0?value:col(T[top],"surface");', cpo = readOverlay(L), done = false;
+                if (cpo) { try { cpo.expression = COL; done = true; } catch (eX) {} }
+                if (!done) { var ti = parade(L).property("ADBE Tint") || parade(L).addProperty("ADBE Tint"); ti.property(1).setValue([0, 0, 0, 1]); ti.property(2).expression = SP + 'top<0?[1,1,1,1]:col(T[top],"surface");'; }
+            }
+        }
+        for (k = 1; k <= 4; k++) {
+            var ic = layerByName(rig, "HIDDEN_ICON " + k); if (!ic) continue;
+            var K3 = '\nvar k=' + (k - 1) + ';\n';
+            ic.transform.position.expression = H + K3 + '[' + IX + ',' + IY + '-(S[k]<0?0:S[k])*TH];';
+            ic.transform.opacity.expression = H + K3 + 'T[k].on?Math.max(T[k].c==HIDDEN?1:0,T[k].h)*100:0;';
+        }
+    }
+    function getRig(lite) {
+        var r = findRigComp(lite); if (r) return r;
+        var root = findRoot(); if (!root) { alert("Không tìm thấy comp PSD bootle_1 trong project."); return null; }
+        var miss = [], folder = null;
+        var other = findRigComp(!lite); if (other && other.parentFolder) folder = other.parentFolder;
+        r = makeRig(root, lite, miss, folder);
+        if (miss.length) STATUS("Cảnh báo: " + miss.join("; "));
+        return r;
+    }
+    // Đổi bình giữa Lite <-> Motion, giữ màu / fill / hidden / keyframe (thông số chỉ có ở Motion được cất trong comment)
+    function snapOverrides(L) {
+        var ov = L.property("ADBE Layer Overrides"), out = {};
+        for (var i = 1; i <= ov.numProperties; i++) {
+            var p = ov.property(i), keys = [];
+            for (var k = 1; k <= p.numKeys; k++) keys.push([p.keyTime(k), p.keyValue(k)]);
+            out[p.name] = {v: p.valueAtTime(0, false), keys: keys};
+        }
+        return out;
+    }
+    function restoreOverrides(L, snap) {
+        var ov = L.property("ADBE Layer Overrides"), rest = {};
+        for (var n in snap) {
+            if (!snap.hasOwnProperty(n)) continue;
+            var p = ov.property(n);
+            if (!p) { rest[n] = snap[n]; continue; }
+            var d = snap[n], hold = false;
+            for (var h2 = 0; h2 < 4; h2++) if (n === TIERS[h2] || n === HIDS[h2]) hold = true;
+            try {
+                while (p.numKeys) p.removeKey(1);
+                if (d.keys.length) { for (var k = 0; k < d.keys.length; k++) setProp(p, d.keys[k][1], d.keys[k][0], true, hold); }
+                else p.setValue(d.v);
+            } catch (e) {}
+        }
+        return rest;
+    }
+    function setMotion(list, on) {
+        var target = getRig(!on); if (!target) return 0;
+        var n = 0;
+        app.beginUndoGroup(on ? "Water Sort: Motion on" : "Water Sort: Motion off");
+        try {
+            for (var i = 0; i < list.length; i++) {
+                var L = list[i];
+                if (L.source === target) continue;
+                var snap = snapOverrides(L);
+                var m = /WS_STASH=(.*)$/m.exec(L.comment || ""), stash = {};
+                if (m) { try { stash = eval("(" + m[1] + ")"); } catch (eS) {} }
+                for (var nm in stash) if (stash.hasOwnProperty(nm) && !snap.hasOwnProperty(nm)) snap[nm] = stash[nm];
+                var anc = L.transform.anchorPoint.value;
+                L.replaceSource(target, false);
+                if (L.transform.anchorPoint.numKeys === 0) L.transform.anchorPoint.setValue(anc);
+                var rest = restoreOverrides(L, snap);
+                var c = (L.comment || "").replace(/\n?WS_STASH=.*$/m, "");
+                var js = rest.toSource ? rest.toSource() : "";
+                if (js && js !== "({})") c += "\nWS_STASH=" + js;
+                L.comment = c;
+                n++;
+            }
+        } catch (e) { alert("Lỗi đổi Motion: " + e.toString() + (e.line ? " (dòng " + e.line + ")" : "")); }
+        app.endUndoGroup();
+        return n;
+    }
+
     function build(COLS, ROWS, RANDOM, GX, GY) {
         var proj = app.project, root = null, i, k, missing = [], layoutComp = null, tpl = null;
         var act = proj.activeItem;
@@ -347,126 +579,10 @@
             if (!isPsdComp(root)) { alert("Không thấy 'liquid_solid-fill' / 'bottle_front' trong file."); return; }
         }
 
-        function copyIn(path, rig, newName, D) {
-            var r = findLayer(root, path, [0, 0]);
-            if (!r) { var t = []; for (var q = 0; q < path.length; q++) t.push(path[q] instanceof Array ? path[q].join("|") : path[q]); missing.push(t.join(" > ")); return null; }
-            var src = r.layer, oldC = src.comment, tok = "WSR_" + (new Date().getTime()) + "_" + Math.floor(Math.random() * 1e9);
-            src.comment = tok;
-            src.copyToComp(rig);
-            src.comment = oldC;
-            var nl = null;
-            for (var q2 = 1; q2 <= rig.numLayers; q2++) if (rig.layer(q2).comment === tok) { nl = rig.layer(q2); break; }
-            if (!nl) { missing.push("copy lỗi: " + src.name); return null; }
-            nl.comment = "";
-            nl.moveToBeginning();
-            nl.enabled = true;
-            nl.name = newName || r.layer.name;
-            var p = r.layer.transform.position.value;
-            nl.transform.position.setValue([p[0] + r.off[0] + OFF[0], p[1] + r.off[1] + OFF[1]]);
-            if (D) {   // đặt anchor đúng tâm elip/icon, giữ nguyên chỗ hiển thị
-                nl.transform.anchorPoint.setValue(anchorFor(r, D));
-                nl.transform.position.setValue([D[0] + OFF[0], D[1] + OFF[1]]);
-            }
-            return nl;
-        }
-
         app.beginUndoGroup("Water Sort: Build rig");
         try {
-            try { if (proj.expressionEngine !== "javascript-1.0") proj.expressionEngine = "javascript-1.0"; } catch (e0) {}
             var folder = proj.items.addFolder("WaterSort_Rig");
-            var rig = proj.items.addComp("BOTTLE_RIG", RIG_W, RIG_H, root.pixelAspect, root.duration, root.frameRate);
-            rig.parentFolder = folder;
-            rig.bgColor = [0.05, 0.06, 0.15];
-
-            // ---- từ dưới lên ----
-            var piv = rig.layers.addNull(); piv.name = "PIVOT";
-            piv.transform.anchorPoint.setValue([0, 0]);
-            piv.transform.position.setValue(PIV);
-
-            var back = copyIn(["bottle_back"], rig); if (back) back.parent = piv;
-
-            // LIQUID (thân + đáy + ranh giới elip của từng khối màu)
-            var liq = rig.layers.addShape(); liq.name = "LIQUID";
-            liq.transform.position.setValue([0, 0]);
-            for (k = 4; k >= 1; k--) {
-                var rv = liq.property("ADBE Root Vectors Group");
-                var gi = rv.addProperty("ADBE Vector Group").propertyIndex;
-                rv.property(gi).name = "Run " + k;
-                var RV = function () { return vecs(liq.property("ADBE Root Vectors Group").property(gi)); };
-                RV().addProperty("ADBE Vector Shape - Ellipse").name = "Top";
-                RV().addProperty("ADBE Vector Shape - Ellipse").name = "Bottom";
-                RV().addProperty("ADBE Vector Shape - Rect").name = "Band";
-                RV().addProperty("ADBE Vector Filter - Merge").name = "Add";
-                RV().addProperty("ADBE Vector Graphic - Fill").name = "Fill";
-            }
-            var masks = [];
-            function addMask() {
-                var m = copyIn(["bottle_liquid-mask"], rig, "bottle_liquid-mask (matte)");
-                if (m) { m.parent = piv; m.transform.opacity.setValue(100); masks.push(m); }
-                return m;
-            }
-            addMask();  // matte của LIQUID
-            var surf = copyIn(ART[0].path(), rig, "SURFACE", ART[0].c);
-            addMask();
-            var surfY = copyIn(ART[1].path(), rig, "SURFACE_YELLOW", ART[1].c);
-            addMask();
-            var surfM = copyIn(ART[2].path(), rig, "SURFACE_MILK", ART[2].c);
-            addMask();
-            var icons = [];
-            for (k = 1; k <= 4; k++) icons[k] = copyIn(ART[3].path(), rig, "HIDDEN_ICON " + k, ART[3].c);
-
-            var mid2 = copyIn(["bottle_middle_2"], rig); if (mid2) mid2.parent = piv;
-            var mid1 = copyIn(["bottle_middle_1"], rig); if (mid1) mid1.parent = piv;
-            var cap = copyIn(["bottle_cap"], rig); if (cap) cap.parent = piv;
-            var front = copyIn(["bottle_front"], rig); if (front) front.parent = piv;
-
-            // PALETTE: đọc màu Color Overlay từ PSD (stack_1), thiếu thì dùng màu dự phòng
-            var pal = rig.layers.addNull(); pal.name = "PALETTE";
-            for (k = 1; k < NAMES.length; k++) {
-                var bodyC = PAL[k - 1][0], surfC = PAL[k - 1][1];
-                try {
-                    var rb = findLayer(root, colorPath("stack_1", k, "liquid_height"), [0, 0]);
-                    var cb = rb && readOverlay(rb.layer);
-                    if (cb) { var v = cb.value; bodyC = [v[0] * 255, v[1] * 255, v[2] * 255]; }
-                    var rs = findLayer(root, colorPath("stack_1", k, "liquid_surface"), [0, 0]);
-                    var cs = rs && readOverlay(rs.layer);
-                    if (cs) { var w2 = cs.value; surfC = [w2[0] * 255, w2[1] * 255, w2[2] * 255]; }
-                } catch (eP) {}
-                addColor(pal, NAMES[k] + " body", bodyC);
-                addColor(pal, NAMES[k] + " surface", surfC);
-            }
-
-            var ctl = rig.layers.addNull(); ctl.name = "CTRL";
-            addDropdown(ctl, TIERS[0], NAMES, 2);
-            addDropdown(ctl, TIERS[1], NAMES, 3);
-            addDropdown(ctl, TIERS[2], NAMES, 4);
-            addDropdown(ctl, TIERS[3], NAMES, 5);
-            for (k = 0; k < 4; k++) addSlider(ctl, FILLS[k], 100);
-            addAngle(ctl, "Tilt", 0);
-            addSlider(ctl, "Cap %", 0);
-            addCheck(ctl, "Merge Same Colors", 1);
-            addSlider(ctl, "Tier Height", 110);
-
-            // ---- expressions ----
-            ensureCtrl(rig);
-            applyRig(rig, root, missing);
-
-            // track matte: mỗi layer nước lấy alpha của bottle_liquid-mask ngay trên nó
-            var cons = [liq, surf, surfY, surfM];
-            for (k = 0; k < cons.length; k++) {
-                if (!cons[k]) continue;
-                if (typeof cons[k].setTrackMatte === "function" && masks[k]) cons[k].setTrackMatte(masks[k], TrackMatteType.ALPHA);
-                else cons[k].trackMatteType = TrackMatteType.ALPHA;
-            }
-
-            // Essential Properties
-            var EGP = [TIERS[0], FILLS[0], TIERS[1], FILLS[1], TIERS[2], FILLS[2], TIERS[3], FILLS[3], "Tilt", "Cap %"];
-            for (k = 0; k < EGP.length; k++) {
-                var p = fxProp(ctl, EGP[k]);
-                if (p.canAddToMotionGraphicsTemplate(rig)) p.addToMotionGraphicsTemplateAs(rig, EGP[k]);
-            }
-
-            addWave(rig);
+            var rig = findRigComp(true) || makeRig(root, true, missing, folder);   // bình Lite (nhẹ) cho layout
 
             // ---- layout ----
             var mc, MW, MH, sx, sy, ox, oy, scl;
@@ -613,7 +729,8 @@
             for (i = 1; i <= proj.numItems; i++) {
                 var it = proj.item(i);
                 if (!(it instanceof CompItem)) continue;
-                var isRig = !!(layerByName(it, "CTRL") && layerByName(it, "PIVOT") && layerByName(it, "LIQUID"));
+                var isRig = isMotion(it);
+                if (isLite(it) && isRigComp(it)) { applyLite(it); repairRig(it); }
                 if (isRig) ensureCtrl(it);
                 for (j = 1; j <= it.numLayers; j++) {
                     var L = it.layer(j);
@@ -656,7 +773,7 @@
         var sel = c.selectedLayers;
         for (var i = 0; i < sel.length; i++) {
             var ov = sel[i].property("ADBE Layer Overrides");
-            if (ov && ov.property("Tilt")) out.push(sel[i]);
+            if (ov && ov.property(TIERS[0]) && isRigComp(sel[i].source)) out.push(sel[i]);
         }
         return out;
     }
@@ -686,7 +803,7 @@
             var rig = out[i].source, done = false;
             for (var q = 0; q < seen.length; q++) if (seen[q] === rig) done = true;
             if (done) continue; seen.push(rig);
-            if (!quiet && (!out[i].property("ADBE Layer Overrides").property(HIDS[0]) || layerByName(rig, SOLVER_NAME) || !parade(layerByName(rig, "CTRL")).property("Icon Fade Start"))) {
+            if (!quiet && isMotion(rig) && (!out[i].property("ADBE Layer Overrides").property(HIDS[0]) || layerByName(rig, SOLVER_NAME) || !parade(layerByName(rig, "CTRL")).property("Icon Fade Start"))) {
                 app.beginUndoGroup("Water Sort: Upgrade rig");
                 try { ensureCtrl(rig); applyRig(rig, findRoot(), null); addWave(rig); } catch (eU) {}
                 app.endUndoGroup();
@@ -711,7 +828,10 @@
                 if (!pr) { miss++; continue; }
                 setProp(pr, v, b.comp.time, key, hold);
             }
-            if (miss) STATUS(miss + " bình thiếu '" + name + "' - bấm 'Sửa rig đã tạo'.");
+            if (miss) {
+                var nl = 0; for (var j2 = 0; j2 < b.list.length; j2++) if (isLite(b.list[j2].source)) nl++;
+                STATUS(nl ? nl + " bình Lite: tích Motion để dùng '" + name + "'." : miss + " bình thiếu '" + name + "' - bấm 'Sửa / nâng cấp rig'.");
+            }
         }
         catch (e) { alert(e.toString()); }
         app.endUndoGroup();
@@ -859,7 +979,7 @@
 
     // Đóng / mở nắp: chỉ cho bình đã 1 màu + đầy tại playhead
     function capAnim(close, frames) {
-        var b = getBottles(); if (!b.list.length) return;
+        var b = motionOnly(getBottles()); if (!b.list.length) return;
         var t0 = b.comp.time, t1 = t0 + frames * b.comp.frameDuration, skipped = 0;
         app.beginUndoGroup(close ? "Water Sort: Close cap" : "Water Sort: Open cap");
         try {
@@ -882,8 +1002,15 @@
 
     // Đổ vào: tầng trống thấp nhất nhận màu, Fill 0 -> 100.
     // Đổ ra : tầng cao nhất còn nước (hoặc cả khối cùng màu) Fill hiện tại -> 0.
+    // chỉ giữ bình Motion; báo số bình Lite bị bỏ qua
+    function motionOnly(b) {
+        var keep = [], lite = 0;
+        for (var i = 0; i < b.list.length; i++) { if (isMotion(b.list[i].source)) keep.push(b.list[i]); else lite++; }
+        if (lite) STATUS(lite + " bình chưa bật Motion - tích Motion để dùng chức năng này.");
+        return {comp: b.comp, list: keep};
+    }
     function pour(isIn, color, frames, wholeRun) {
-        var b = getBottles(); if (!b.list.length) return;
+        var b = motionOnly(getBottles()); if (!b.list.length) return;
         var t0 = b.comp.time, t1 = t0 + frames * b.comp.frameDuration, skipped = 0;
         app.beginUndoGroup(isIn ? "Water Sort: Pour in" : "Water Sort: Pour out");
         try {
@@ -1043,6 +1170,11 @@
         T1.alignChildren = T2.alignChildren = T3.alignChildren = ["fill", "top"]; T1.spacing = T2.spacing = T3.spacing = 4;
 
         // ================= TAB 1: Bình =================
+        var pM = box(T1);
+        var gM = row(pM);
+        var cbMotion = gM.add("checkbox", undefined, "Motion"); cbMotion.helpTip = "Bật: bình dùng rig đầy đủ (nghiêng, đổ nước, sóng, nắp, Hidden mờ dần). Tắt: bình Lite nhẹ (chỉ màu / layout).";
+        var stM = gM.add("statictext", undefined, "Lite: chỉ màu + layout (nhẹ)"); stM.preferredSize.width = 220;
+        tip(gM, "Bình mới tạo là Lite: nhẹ, chỉ đổi màu, Fill, Hidden (đứng yên).\nTích Motion cho các bình cần chuyển động: nghiêng, đổ vào/ra, sóng, nắp, Hidden mờ dần. Màu vẫn đổi được bình thường.\nĐổi qua lại giữ nguyên màu, fill, hidden và keyframe. Thông số Motion (nghiêng, nắp...) được cất lại khi tắt và trả lại khi bật.\nChọn nhiều bình rồi tích để đổi cùng lúc.");
         var pT = box(T1);
         head(pT, "Tầng màu", "Mỗi hàng là 1 tầng (T4 trên cùng, T1 đáy).\n- Màu: màu thật của tầng (Empty = trống).\n- Thanh + số: Fill % (0 = ẩn, 100 = đầy). Chọn màu cho tầng Fill 0 thì tự lên 100.\n- Hidden: che màu bằng dấu ?, tự mở khi các tầng trên đổ hết.\n- ◆: key màu + fill tầng đó.\nTầng trống/Fill 0 bị bỏ, nước tầng trên rơi xuống.");
         var dd = [], sF = [], eF = [], bKF = [], cH = [], sw = [], LBL = ["T1", "T2", "T3", "T4"];
@@ -1183,7 +1315,8 @@
         // ---- dòng trạng thái ----
         var info = w.add("statictext", undefined, "Chọn bình trong timeline.", {multiline: true});
         info.preferredSize.height = 44;
-        STATUS = function (t) { try { info.text = t; } catch (e) {} };
+        var STICKY = {t: 0, m: ""};   // thông báo giữ lại vài giây, không bị lần đọc tự động ghi đè
+        STATUS = function (t) { STICKY.t = new Date().getTime(); STICKY.m = t; try { info.text = t; } catch (e) {} };
 
         // ================= sự kiện =================
         for (t = 0; t < 4; t++) (function (ti) {
@@ -1330,6 +1463,12 @@
             applyOverride("Wave Manual %", num(eWM.text) || 0, true, false, "Key Wave");
         };
 
+        cbMotion.onClick = function () {
+            var b = getBottles(); if (!b.list.length) { cbMotion.value = !cbMotion.value; return; }
+            var n = setMotion(b.list, cbMotion.value);
+            STATUS((cbMotion.value ? "Đã bật Motion cho " : "Đã chuyển về Lite ") + n + " bình.");
+            lastSig = ""; try { readUI(true); } catch (e) {}
+        };
         bBuild.onClick = function () { build(Math.max(1, parseInt(eC.text, 10) || 9), Math.max(1, parseInt(eR.text, 10) || 7), cbR.value, num(eGX.text), num(eGY.text)); };
         bRelay.onClick = function () { relayout(Math.max(1, parseInt(eC.text, 10) || 9), num(eGX.text), num(eGY.text)); };
         bFix.onClick = fixOld;
@@ -1353,7 +1492,7 @@
             var bad = [];   // giá trị không đọc được -> báo
             for (q = 0; q < 4; q++) { var pp = ov.property(TIERS[q]); if (!pp) bad.push(TIERS[q]); }
             var rot = val("Tilt", 0), cap = val("Cap %", 0);
-            var sig = [String(b.comp.name), String(L0.index), String(b.list.length), String(Math.round(fnum(t0, 0) * 1000)),
+            var sig = [String(b.comp.name), String(L0.index), String(L0.source.name), String(b.list.length), String(Math.round(fnum(t0, 0) * 1000)),
                        cols.join(","), fills.join(","), hid.join(","), rev.join(","), String(rot), String(cap)].join("|");
             if (quiet && sig === lastSig) return;
             lastSig = sig;
@@ -1379,6 +1518,9 @@
                     for (var k4 = 0; k4 < WF.length; k4++) eW[k4].text = String(Math.round(val(WF[k4][0], 0) * 100) / 100);
                 }
             } catch (e7) {}
+            var mot = isMotion(L0.source);
+            cbMotion.value = mot;
+            stM.text = mot ? "Motion: đầy đủ chuyển động" : "Lite: chỉ màu + layout (nhẹ)";
             var vis = [];
             for (q = 0; q < 4; q++) if (cols[q] > 1 && fills[q] > 0.1) {
                 var hq = hid[q] > 0.5 ? 100 - rev[q] : 0;
@@ -1386,7 +1528,8 @@
             }
             var oldH = []; for (q = 0; q < 4; q++) if (cols[q] === NAMES.length) oldH.push("T" + (q + 1));
             if (bad.length) vis.push("! thiếu: " + bad.join(", "));
-            info.text = L0.name + (b.list.length > 1 ? " (+" + (b.list.length - 1) + ")" : "") + ": " + (vis.length ? vis.join(" | ") : "rỗng") +
+            var stick = (new Date().getTime() - STICKY.t < 6000) ? STICKY.m + "\n" : "";
+            info.text = stick + (mot ? "[Motion] " : "[Lite] ") + L0.name + (b.list.length > 1 ? " (+" + (b.list.length - 1) + ")" : "") + ": " + (vis.length ? vis.join(" | ") : "rỗng") +
                         (oldH.length ? "\n! " + oldH.join(",") + " dùng 'Hidden' cũ: chọn màu thật + tích Hidden." : "");
         }
         function refresh() { lastSig = ""; try { readUI(true); } catch (e) {} }
