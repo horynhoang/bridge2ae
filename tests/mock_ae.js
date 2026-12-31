@@ -156,7 +156,7 @@ class CompItem {
 
 // ---------------- project / app ----------------
 const project = {
-  items: [], activeItem: null, selection: [], file: null, expressionEngine: 'javascript-1.0',
+  items: [], activeItem: null, selection: [], file: null, expressionEngine: 'javascript-1.0', renderQueue: {rendering: false},
   get numItems() { return this.items.length; },
   item(i) { return this.items[i - 1]; },
   save() {}, importFile() { throw new Error('import not mocked'); },

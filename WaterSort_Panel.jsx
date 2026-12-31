@@ -9,7 +9,7 @@
 */
 (function (thisObj) {
 
-    var WS_VERSION = "2026.12.24.2";        // tăng số này mỗi bản phát hành
+    var WS_VERSION = "2026.12.31.1";        // tăng số này mỗi bản phát hành
     var WS_SETTINGS = "WaterSortPanel";
     var WS_DEFAULT_SOURCE = "https://raw.githubusercontent.com/horynhoang/bridge2ae/watersort/WaterSort_Panel.jsx";
 
@@ -717,6 +717,33 @@
         }
     }
 
+    // Kiểm tra trước khi render: lỗi expression, expression trỏ tới layer không còn (vd _SOLVER cũ), expression bị tắt
+    function preflight() {
+        var proj = app.project, errs = [], dis = 0, solver = 0, rigs = 0, i, nErr = 0;
+        try { if ($.global.__wsTask) app.cancelTask($.global.__wsTask); } catch (eT) {}
+        for (i = 1; i <= proj.numItems; i++) {
+            var it = proj.item(i);
+            if (!(it instanceof CompItem)) continue;
+            if (isRigComp(it)) rigs++;
+            eachExpr(it, function (pr, L) {
+                var e = ""; try { e = pr.expressionError; } catch (x) {}
+                if (pr.expression.indexOf("_SOLVER") >= 0 && !layerByName(it, "_SOLVER")) solver++;
+                if (!pr.expressionEnabled) dis++;
+                if (e) { nErr++; if (errs.length < 8) errs.push(it.name + " > " + L.name + " > " + pr.name + ": " + e); }
+            });
+        }
+        var msg = ["Pre-render check", "",
+                   "Rig comps: " + rigs,
+                   "Expression errors: " + nErr,
+                   "Disabled expressions: " + dis,
+                   "Old _SOLVER references: " + solver];
+        if (errs.length) msg.push("", errs.join("\n"));
+        var bad = nErr + dis + solver;
+        if (bad && confirm(msg.join("\n") + "\n\nRepair now (Fix / upgrade rigs)?")) { fixOld(); return; }
+        if (!bad) msg.push("", "OK - nothing from WaterSort should block rendering.\nTip: untick 'Live' while rendering.");
+        alert(msg.join("\n"));
+    }
+
     // Sửa rig đã tạo: anchor mặt nước/icon + gỡ expression lưới khỏi position/scale (giữ vị trí hiện tại)
     function fixOld() {
         var proj = app.project, root = null, i, j, nFix = 0, nGrid = 0;
@@ -885,6 +912,8 @@
 
     // ---------- Hidden: lộ màu ----------
     var STATUS = function (t) {};
+    // AE đang render (Render Queue) -> panel không đọc / ghi project
+    function isRendering() { try { return !!(app.project && app.project.renderQueue && app.project.renderQueue.rendering); } catch (e) { return true; } }
     // số an toàn: bool -> 0/1, NaN/Infinity/mảng lỗi -> giá trị mặc định
     function fnum(v, d) {
         if (v === true) return 1; if (v === false) return 0;
@@ -1300,8 +1329,10 @@
         var bBuild = gS3.add("button", undefined, "Build grid");
         var bRelay = gS3.add("button", undefined, "Re-layout selected");
 
-        var pF = box(T3, "Repair", "Update every BOTTLE_LITE / BOTTLE_RIG in the project to the latest logic (positions and keys kept): surfaces, hidden, cap, waves, cap headroom, anchors after a crash, old grid expressions.\nAsks to save the project afterwards.");
-        var bFix = pF.add("button", undefined, "Fix / upgrade rigs");
+        var pF = box(T3, "Repair", "Pre-render check: scans the whole project for expression errors, disabled expressions and leftovers from old versions that can block exporting, and offers to repair them.\nUpdate every BOTTLE_LITE / BOTTLE_RIG in the project to the latest logic (positions and keys kept): surfaces, hidden, cap, waves, cap headroom, anchors after a crash, old grid expressions.\nAsks to save the project afterwards.");
+        var gF = row(pF);
+        var bFix = gF.add("button", undefined, "Fix / upgrade rigs");
+        var bPre = gF.add("button", undefined, "Pre-render check"); bPre.helpTip = "Scan the whole project for expression errors / leftovers that can stop a render, and repair them";
 
         var pU = box(T3, "Update  v" + WS_VERSION, "Source: direct download link (default = GitHub channel) or a file path / shared folder.\nCheck: if newer, download, keep a .bak and reload the panel.\nNeeds Preferences > Scripting & Expressions > 'Allow Scripts to Write Files and Access Network'.");
         var gU1 = row(pU);
@@ -1453,6 +1484,7 @@
         bBuild.onClick = function () { build(Math.max(1, parseInt(eC.text, 10) || 9), Math.max(1, parseInt(eR.text, 10) || 7), cbR.value, num(eGX.text), num(eGY.text)); };
         bRelay.onClick = function () { relayout(Math.max(1, parseInt(eC.text, 10) || 9), num(eGX.text), num(eGY.text)); };
         bFix.onClick = fixOld;
+        bPre.onClick = preflight;
         bDiag.onClick = function () { diagnose(); refresh(); };
 
         eUS.onChange = function () { setSetting("updateSource", eUS.text); };
@@ -1510,7 +1542,7 @@
             info.text = stick + (mot ? "[Motion] " : "[Lite] ") + L0.name + (b.list.length > 1 ? " (+" + (b.list.length - 1) + ")" : "") + ": " + (vis.length ? vis.join(" | ") : "empty") +
                         (oldH.length ? "\n! " + oldH.join(",") + " use old 'Hidden' color: pick the real color + tick Hid." : "");
         }
-        function refresh() { lastSig = ""; try { readUI(true); } catch (e) {} }
+        function refresh() { if (isRendering()) return; lastSig = ""; try { readUI(true); } catch (e) {} }
         bRead.onClick = function () {
             lastSig = "";
             try { readUI(false); } catch (e) { alert("Could not read bottle: " + e.toString() + (e.line ? " (line " + e.line + ")" : "")); }
@@ -1522,13 +1554,14 @@
         $.global.__wsPoll = function () {
             try {
                 if (!cbLive.value) { stopLive(); return; }
+                if (isRendering()) return;   // không chạy khi đang render
                 readUI(true);
             } catch (eP) { stopLive(); try { cbLive.value = false; } catch (eQ) {} }
         };
         function startLive() { stopLive(); if (cbLive.value) $.global.__wsTask = app.scheduleTask("$.global.__wsPoll()", 1000, true); }
         cbLive.onClick = function () { setSetting("liveRead", cbLive.value ? "1" : "0"); startLive(); refresh(); };
         startLive();
-        function soft() { try { readUI(true); } catch (e) {} }
+        function soft() { if (isRendering()) return; try { readUI(true); } catch (e) {} }
         tp.onChange = soft;
         try { w.addEventListener("mousedown", soft, true); } catch (eD) {}
         try { w.onActivate = soft; } catch (eA) {}
@@ -1540,7 +1573,7 @@
     }
 
     var win = buildUI(thisObj);
-    try { if (getSetting("autoCheck", "1") === "1" && getSetting("updateSource", WS_DEFAULT_SOURCE)) checkUpdate(true); } catch (eU) {}
+    try { if (!isRendering() && getSetting("autoCheck", "1") === "1" && getSetting("updateSource", WS_DEFAULT_SOURCE)) checkUpdate(true); } catch (eU) {}
     if (win instanceof Window) { win.center(); win.show(); } else { win.layout.layout(true); }
 
 })($.global.__wsReloadHost || this);

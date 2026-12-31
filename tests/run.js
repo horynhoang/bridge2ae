@@ -320,6 +320,24 @@ step('Pour on Lite bottle is skipped', () => {
   main.selectedLayersArr = [B];
 });
 
+step('Live read is paused while rendering', () => {
+  const info = M.findUI(W, (e) => e.type === 'statictext' && e.preferredSize.height === 40)[0]; ctx.__wsPoll();
+  const before = info.text; proj.renderQueue.rendering = true;
+  B.property('ADBE Layer Overrides').property('Tier 4 (Top)')._v = 9;
+  ctx.__wsPoll(); const during = info.text; proj.renderQueue.rendering = false;
+  if (during !== before) throw new Error('panel touched project during render');
+  ctx.__wsPoll(); if (info.text === before) throw new Error('did not resume after render');
+});
+step('Pre-render check finds _SOLVER leftovers and repairs', () => {
+  const L = rig.layer('SURFACE'); L.transform.position.expression = 'var S=JSON.parse(thisComp.layer("_SOLVER").text.sourceText); [0,0];';
+  ctx.confirm = () => true; alerts.length = 0;
+  btn('Pre-render check').onClick();
+  ctx.confirm = () => false;
+  if (L.transform.position.expression.indexOf('_SOLVER') >= 0) throw new Error('not repaired');
+  alerts.length = 0; btn('Pre-render check').onClick();
+  if (!/OK - nothing/.test(alerts[0])) throw new Error('second check: ' + alerts[0]);
+});
+
 results.forEach((r) => console.log(r[0], r[1], r[2].length ? JSON.stringify(r[2]).slice(0, 300) : ''));
 console.log('time ms', Date.now() - t0);
 console.log(results.filter((r) => r[0] === 'FAIL').length + ' failures');
