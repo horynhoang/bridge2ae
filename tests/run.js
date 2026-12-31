@@ -338,6 +338,20 @@ step('Pre-render check finds _SOLVER leftovers and repairs', () => {
   if (!/OK - nothing/.test(alerts[0])) throw new Error('second check: ' + alerts[0]);
 });
 
+step('Re-layout with negative / empty gaps', () => {
+  const sel = bottles.slice(10, 16); main.selectedLayersArr = sel;
+  const gx = all('edittext').find((e) => /Negative/.test(e.helpTip)); const idx = all('edittext').indexOf(gx); const gy = all('edittext')[idx + 1];
+  const cols = all('edittext').find((e) => e.max === 50);   // Cols
+  cols.text = '3'; gx.text = '-100'; gy.text = '20'; alerts.length = 0;
+  btn('Re-layout').onClick();
+  if (alerts.length) throw new Error(alerts[0]);
+  const P = sel.slice().sort((a, b) => a.index - b.index).map((l) => l.transform.position.value);
+  if (Math.round(P[1][0] - P[0][0]) !== -100 || Math.round(P[3][1] - P[0][1]) !== 20) throw new Error('positions ' + JSON.stringify(P));
+  gx.text = ''; gy.text = ''; btn('Re-layout').onClick(); if (alerts.length) throw new Error('empty gaps: ' + alerts[0]);
+  main.selectedLayersArr = [B];
+});
+step('Build grid with negative gap', () => { const gx = all('edittext').find((e) => /Negative/.test(e.helpTip)); gx.text = '-120'; alerts.length = 0; btn('Build grid').onClick(); if (!/Done/.test(alerts[0] || '')) throw new Error(alerts[0]); gx.text = ''; });
+
 results.forEach((r) => console.log(r[0], r[1], r[2].length ? JSON.stringify(r[2]).slice(0, 300) : ''));
 console.log('time ms', Date.now() - t0);
 console.log(results.filter((r) => r[0] === 'FAIL').length + ' failures');

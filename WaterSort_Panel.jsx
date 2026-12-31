@@ -9,7 +9,7 @@
 */
 (function (thisObj) {
 
-    var WS_VERSION = "2026.12.31.1";        // tăng số này mỗi bản phát hành
+    var WS_VERSION = "2026.12.31.2";        // tăng số này mỗi bản phát hành
     var WS_SETTINGS = "WaterSortPanel";
     var WS_DEFAULT_SOURCE = "https://raw.githubusercontent.com/horynhoang/bridge2ae/watersort/WaterSort_Panel.jsx";
 
@@ -610,8 +610,9 @@
                 ox = (MW - (COLS - 1) * sx) / 2; oy = (MH - (ROWS - 1) * sy) / 2;
             }
             // khoảng cách người dùng nhập (px, tâm-tới-tâm) thay cho tự động
-            if (GX > 0) { sx = GX; if (!layoutComp) ox = (MW - (COLS - 1) * sx) / 2; }
-            if (GY > 0) { sy = GY; if (!layoutComp) oy = (MH - (ROWS - 1) * sy) / 2; }
+            // khoảng cách nhập tay: số khác 0 (âm = xếp sang trái / lên trên)
+            if (isFinite(GX) && GX !== 0) { sx = GX; if (!layoutComp) ox = (MW - (COLS - 1) * sx) / 2; }
+            if (isFinite(GY) && GY !== 0) { sy = GY; if (!layoutComp) oy = (MH - (ROWS - 1) * sy) / 2; }
             var warn = "";
             for (i = COLS * ROWS - 1; i >= 0; i--) {
                 var B = mc.layers.add(rig);
@@ -867,7 +868,10 @@
     function relayout(cols, gx, gy) {
         var b = getBottles(); if (!b.list.length) return;
         var L = b.list.slice(0); L.sort(function (a, c) { return a.index - c.index; });
-        if (!(gx > 0) || !(gy > 0)) { alert("Enter Gap X / Gap Y (px) first."); return; }
+        // trống -> tự lấy khoảng cách hiện có giữa các bình (hoặc theo kích thước bình); cho phép số âm
+        var sc0 = Math.abs(L[0].transform.scale.value[0]) / 100 || 0.33;
+        if (!isFinite(gx) || gx === 0) gx = Math.round(264 * sc0 * 1.35);
+        if (!isFinite(gy) || gy === 0) gy = Math.round(711 * sc0 * 1.15);
         var o = L[0].transform.position.valueAtTime(0, false);
         app.beginUndoGroup("Water Sort: Relayout");
         try {
@@ -1317,7 +1321,7 @@
         var bKW = pW.add("button", undefined, "◆ Key wave values");
 
         // ================= TAB Setup =================
-        var pS = box(T3, "Grid", "Open the main comp that holds the bootle_1 layer, then Build: the first bottle uses its position + scale, the rest are spread evenly (Lite bottles).\nGap X/Y: center-to-center px (empty = auto).\nRe-layout: arrange the selected bottles by Cols + Gap (keyed positions move as a whole).");
+        var pS = box(T3, "Grid", "Open the main comp that holds the bootle_1 layer, then Build: the first bottle uses its position + scale, the rest are spread evenly (Lite bottles).\nGap X/Y: center-to-center px (negative = leftwards / upwards, empty = auto).\nRe-layout: arrange the selected bottles by Cols + Gap (keyed positions move as a whole).");
         var gS1 = row(pS);
         lbl(gS1, "Cols", 30, true); var eC = numField(gS1, 9, 1, 50, 1, 3, null);
         lbl(gS1, "Rows", 32, true); var eR = numField(gS1, 7, 1, 50, 1, 3, null);
@@ -1325,6 +1329,7 @@
         var gS2 = row(pS);
         lbl(gS2, "Gap X", 36, true); var eGX = gS2.add("edittext", undefined, ""); eGX.characters = 4;
         lbl(gS2, "Gap Y", 36, true); var eGY = gS2.add("edittext", undefined, ""); eGY.characters = 4;
+        eGX.helpTip = eGY.helpTip = "px between bottle centers. Negative = to the left / upwards. Empty = automatic.";
         var gS3 = row(pS);
         var bBuild = gS3.add("button", undefined, "Build grid");
         var bRelay = gS3.add("button", undefined, "Re-layout selected");
@@ -1336,7 +1341,7 @@
 
         var pU = box(T3, "Update  v" + WS_VERSION, "Source: direct download link (default = GitHub channel) or a file path / shared folder.\nCheck: if newer, download, keep a .bak and reload the panel.\nNeeds Preferences > Scripting & Expressions > 'Allow Scripts to Write Files and Access Network'.");
         var gU1 = row(pU);
-        var eUS = gU1.add("edittext", undefined, getSetting("updateSource", WS_DEFAULT_SOURCE)); eUS.preferredSize.width = 190;
+        var eUS = gU1.add("edittext", undefined, getSetting("updateSource", WS_DEFAULT_SOURCE)); eUS.preferredSize.width = 150;
         var bUB = gU1.add("button", undefined, "..."); bUB.preferredSize = [24, 20];
         var bUD = gU1.add("button", undefined, "Default");
         var gU2 = row(pU);
